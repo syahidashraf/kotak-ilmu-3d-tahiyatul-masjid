@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kotak Ilmu 3D (Putaran 360°) — Solat Sunat Tahiyatul Masjid</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+
+    .studio-viewport {
+      background:
+        radial-gradient(ellipse at 50% 24%, #2c2822 0%, #16161d 58%, #0a0b10 100%);
+      perspective: 1650px;
+      perspective-origin: 50% 48%;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* 3D World Turntable Gimbal */
+    .world-gimbal {
+      position: relative;
+      width: 0;
+      height: 0;
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    .preserve-3d {
+      transform-style: preserve-3d;
+    }
+
+    /* Shared Architectural Surface Materials */
+    .mat-ivory {
+      background: linear-gradient(145deg, #f8edd6 0%, #e4ca9a 48%, #c7a262 100%);
+      border: 2px solid #d7b160;
+      box-shadow:
+        inset 0 2px 3px rgba(255, 250, 236, 0.8),
+        inset 0 -3px 6px rgba(105, 76, 28, 0.35);
+    }
+
+    .mat-ivory-edge {
+      background: linear-gradient(180deg, #e7ce9f 0%, #b88e46 100%);
+      border: 1px solid #8f6a29;
+    }
+
+    .mat-navy {
+      background: radial-gradient(circle at 50% 28%, #16325e 0%, #0b1c38 72%, #071226 100%);
+      border: 2px solid #cfa756;
+      box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.65);
+    }
+
+    .mat-pedestal {
+      background: linear-gradient(180deg, #dab56e 0%, #ad833c 25%, #825b1f 100%);
+      border: 1.5px solid #e6c274;
+    }
+
+    .mat-pedestal-top {
+      background:
+        radial-gradient(ellipse at 50% 50%, #c89d54 0%, #9b722f 100%);
+      border: 2px solid #7dd3fc;
+      box-shadow:
+        inset 0 0 22px rgba(56, 189, 248, 0.45),
+        0 0 24px rgba(56, 189, 248, 0.35);
+    }
+
+    .arabesque-trim {
+      background-color: #0f2240;
+      background-image:
+        radial-gradient(circle at 7px 7px, rgba(232, 194, 108, 0.58) 1.4px, transparent 1.9px),
+        linear-gradient(45deg, transparent 43%, rgba(212, 168, 79, 0.45) 48%, rgba(212, 168, 79, 0.45) 52%, transparent 57%),
+        linear-gradient(-45deg, transparent 43%, rgba(212, 168, 79, 0.45) 48%, rgba(212, 168, 79, 0.45) 52%, transparent 57%);
+      background-size: 14px 14px;
+      border-top: 1px solid #d9b25e;
+      border-bottom: 1px solid #d9b25e;
+    }
+
+    .led-bar {
+      height: 5px;
+      background: linear-gradient(90deg, #38bdf8 0%, #bae6fd 25%, #60a5fa 50%, #bae6fd 75%, #38bdf8 100%);
+      box-shadow: 0 0 12px 2px rgba(56, 189, 248, 0.85);
+    }
+
+    .sejadah-surface {
+      background:
+        repeating-linear-gradient(90deg, rgba(216, 178, 96, 0.16) 0 2px, transparent 2px 14px),
+        repeating-linear-gradient(0deg, rgba(216, 178, 96, 0.12) 0 2px, transparent 2px 14px),
+        linear-gradient(180deg, #174182 0%, #103266 55%, #163d7a 100%);
+      border: 3px solid #d4af64;
+      box-shadow:
+        inset 0 0 0 3px #1e4e94,
+        inset 0 0 0 5px rgba(232, 198, 120, 0.72);
+    }
+
+    .face-single {
+      position: absolute;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    .face-double {
+      position: absolute;
+      backface-visibility: visible;
+      -webkit-backface-visibility: visible;
+    }
+
+    /* =====================================================================
+       TRUE 3D HINGED DOUBLE DOORS (SOLID 14px THICKNESS!)
+       ===================================================================== */
+    .door-pivot {
+      position: absolute;
+      top: -210px;
+      height: 420px;
+      width: 240px;
+      transform-style: preserve-3d;
+      transition: transform 1.05s cubic-bezier(0.24, 0.9, 0.28, 1.02);
+    }
+
+    .door-pivot-left {
+      left: -240px;
+      transform-origin: 0% 50% 0px;
+      transform: translateZ(111px) rotateY(0deg);
+    }
+    .door-pivot-right {
+      left: 0px;
+      transform-origin: 100% 50% 0px;
+      transform: translateZ(111px) rotateY(0deg);
+    }
+
+    .is-open .door-pivot-left {
+      transform: translateZ(111px) rotateY(-150deg);
+    }
+    .is-open .door-pivot-right {
+      transform: translateZ(111px) rotateY(150deg);
+    }
+
+    /* Click safety for closed vs open doors */
+    .is-closed .door-inner-interactive { pointer-events: none; }
+    .is-closed .center-inner-interactive { pointer-events: none; }
+    .is-open .door-outer-cover { pointer-events: none; }
+
+    /* Hologram Chamber Glow */
+    .holo-arch-glow {
+      box-shadow:
+        inset 0 0 32px rgba(56, 189, 248, 0.45),
+        0 0 20px rgba(14, 165, 233, 0.3);
+    }
+    .cyan-pill {
+      background: linear-gradient(180deg, rgba(16, 54, 102, 0.92) 0%, rgba(8, 28, 61, 0.95) 100%);
+      border: 1.5px solid rgba(103, 232, 249, 0.85);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+    }
+
+    .topic-btn {
+      background: linear-gradient(180deg, #173461 0%, #0d2142 100%);
+      border: 1.5px solid #b58d3d;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .topic-btn:hover { border-color: #f6d57a; }
+    .topic-btn.active {
+      background: linear-gradient(180deg, #1f4884 0%, #112d59 100%);
+      border: 2px solid #ffd978;
+      box-shadow: 0 0 12px rgba(255, 217, 120, 0.48);
+    }
+
+    .info-card-gold {
+      background: linear-gradient(180deg, rgba(20, 44, 82, 0.92) 0%, rgba(11, 27, 54, 0.96) 100%);
+      border: 1.5px solid rgba(214, 173, 88, 0.72);
+      transition: border-color 0.2s ease;
+    }
+    .info-card-gold:hover, .info-card-gold.expanded {
+      border-color: #ffdf85;
+    }
+
+    input[type="range"].holo-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(148, 215, 255, 0.3);
+      height: 5px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"].holo-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #e0f7ff;
+      border: 2px solid #38bdf8;
+      box-shadow: 0 0 8px #38bdf8;
+      cursor: pointer;
+    }
+
+    .arabic-text {
+      font-family: "Traditional Arabic", "Scheherazade New", "Amiri", "Segoe UI", serif;
+      direction: rtl;
+      line-height: 1.65;
+    }
+
+    @keyframes pulseCta {
+      0%, 100% { box-shadow: 0 0 14px rgba(255, 217, 120, 0.5); }
+      50% { box-shadow: 0 0 26px rgba(255, 217, 120, 0.95); }
+    }
+    .open-cta-glow { animation: pulseCta 2.2s ease-in-out infinite; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 min-h-screen flex flex-col">
+  <div class="max-w-7xl w-full mx-auto px-3 sm:px-4 py-3 flex-1 flex flex-col gap-3">
+
+    <!-- Compact Top Bar: Open/Close + 360° Turntable Controls -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shrink-0"></span>
+        <span class="text-xs sm:text-sm font-bold truncate">Kotak Ilmu 3D (Putaran 360°) — Solat Sunat Tahiyatul Masjid</span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <button onclick="toggleBoxOpen()" id="btnToggleBox" class="px-3 py-1.5 rounded-xl font-bold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer">
+          🔓 Buka Kotak
+        </button>
+
+        <div class="flex items-center gap-1 p-0.5 rounded-xl bg-[var(--content)] border border-[var(--border)] overflow-x-auto">
+          <button onclick="setOrbitPreset(0, -10)" class="px-2 py-1 rounded-lg hover:bg-[var(--card)] font-medium cursor-pointer" title="Pandangan Hadapan">Depan</button>
+          <button onclick="setOrbitPreset(-32, -12)" class="px-2 py-1 rounded-lg hover:bg-[var(--card)] font-medium cursor-pointer" title="Sudut Serong 3/4">3/4</button>
+          <button onclick="setOrbitPreset(-90, -10)" class="px-2 py-1 rounded-lg hover:bg-[var(--card)] font-medium cursor-pointer" title="Sisi Kanan">Sisi 90°</button>
+          <button onclick="setOrbitPreset(180, -10)" class="px-2 py-1 rounded-lg hover:bg-[var(--card)] font-medium cursor-pointer" title="Bahagian Belakang">Belakang</button>
+          <button onclick="setOrbitPreset(90, -10)" class="px-2 py-1 rounded-lg hover:bg-[var(--card)] font-medium cursor-pointer" title="Sisi Kiri">Sisi 270°</button>
+          <button onclick="setOrbitPreset(-24, -36)" class="px-2 py-1 rounded-lg hover:bg-[var(--card)] font-medium cursor-pointer" title="Pandangan Atas">Atas</button>
+        </div>
+
+        <button onclick="toggleTurntable()" id="btnTurntable" class="px-2.5 py-1.5 rounded-xl font-medium bg-[var(--content)] border border-[var(--border)] hover:border-[var(--primary)] transition cursor-pointer">
+          🔄 Auto-Putar 360°
+        </button>
+
+        <div class="flex items-center gap-0.5 p-0.5 rounded-xl bg-[var(--content)] border border-[var(--border)]">
+          <button onclick="adjustZoom(-0.12)" title="Zum Keluar" class="w-7 h-7 rounded-lg hover:bg-[var(--card)] font-bold cursor-pointer">−</button>
+          <button onclick="resetView()" title="Reset Paparan" class="px-2 h-7 rounded-lg hover:bg-[var(--card)] text-[11px] font-medium cursor-pointer">Reset</button>
+          <button onclick="adjustZoom(0.12)" title="Zum Masuk" class="w-7 h-7 rounded-lg hover:bg-[var(--card)] font-bold cursor-pointer">+</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- =====================================================================
+         360° INTERACTIVE PHYSICAL-STYLE 3D VIEWPORT (SINGLE KOTAK ILMU)
+         ===================================================================== -->
+    <section id="viewport3d" class="studio-viewport relative flex-1 min-h-[600px] sm:min-h-[660px] rounded-3xl border border-[var(--border)] overflow-hidden flex items-center justify-center cursor-grab active:cursor-grabbing">
+
+      <!-- Subtle Studio Floor Shadow Halo -->
+      <div class="pointer-events-none absolute inset-x-0 bottom-0 h-44" style="background: radial-gradient(ellipse at 50% 95%, rgba(56,189,248,0.18), transparent 70%);"></div>
+
+      <!-- Top-Left Live 360° Compass Readout -->
+      <div class="pointer-events-none absolute top-3.5 left-4 z-30 flex flex-wrap items-center gap-2">
+        <span class="px-3 py-1 rounded-full text-xs font-medium bg-black/55 border border-sky-400/40 text-sky-100 backdrop-blur-sm">
+          🖱️ Seret untuk putar kotak 360° • Skrol untuk zum
+        </span>
+        <span id="angleReadout" class="px-2.5 py-1 rounded-full text-xs font-mono bg-black/55 border border-amber-300/35 text-amber-200 backdrop-blur-sm">
+          Putaran: 0° | Condong: -10°
+        </span>
+      </div>
+
+      <!-- Top-Right Quick Status Badge -->
+      <div class="pointer-events-none absolute top-3.5 right-4 z-30 hidden sm:block">
+        <span id="boxStatusBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-black/55 border border-amber-300/45 text-amber-100 backdrop-blur-sm">
+          Status: Tertutup (Klik kotak untuk buka)
+        </span>
+      </div>
+
+      <!-- ===================================================================
+           TRUE 3D WORLD GIMBAL (ROTATES ENTIRE KOTAK ILMU 360°!)
+           =================================================================== -->
+      <div id="worldGimbal" class="world-gimbal is-closed">
+
+        <!-- =================================================================
+             1. MAIN CENTER BOX BODY (480w × 420h × 220d, centered at 0,0,0)
+             ================================================================= -->
+        <div class="preserve-3d">
+
+          <!-- 1A. FRONT OPENING: RECESSED HOLOGRAM 3D CHAMBER (z = +110px) -->
+          <div class="face-single center-inner-interactive mat-ivory rounded-xl p-2 flex flex-col justify-between"
+               style="width: 480px; height: 420px; left: -240px; top: -210px; transform: translateZ(110px);">
+            <div class="rounded-t-[44px] rounded-b-lg overflow-hidden relative holo-arch-glow border-2 border-sky-300/80 flex-1 flex flex-col"
+                 style="background: radial-gradient(circle at 50% 42%, #134a8e 0%, #092652 58%, #05142e 100%);">
+
+              <!-- Top Glowing Cyan Title -->
+              <div class="pt-2 px-3 pb-1 flex flex-col items-center relative z-20">
+                <div class="cyan-pill rounded-full px-4 py-0.5 text-center">
+                  <div class="text-xs font-bold text-white tracking-wide">Solat Sunat Tahiyatul Masjid</div>
+                  <div class="text-[10px] text-sky-200">Dari Niat hingga Tahiyat Akhir • 2 Rakaat</div>
+                </div>
+              </div>
+
+              <!-- Hologram Mode & Character Angle Bar -->
+              <div class="px-2.5 flex items-center justify-between gap-1 relative z-20 text-[10px]">
+                <div class="flex items-center gap-1">
+                  <button onclick="setCharAngle(0)" class="px-1.5 py-0.5 rounded bg-sky-950/85 border border-sky-400/50 text-sky-100 hover:bg-sky-800 cursor-pointer">Depan</button>
+                  <button onclick="setCharAngle(Math.PI * 0.45)" class="px-1.5 py-0.5 rounded bg-sky-950/85 border border-sky-400/50 text-sky-100 hover:bg-sky-800 cursor-pointer">Sisi 90°</button>
+                  <button onclick="toggleCharSpin()" id="btnCharSpin" class="px-1.5 py-0.5 rounded bg-sky-950/85 border border-sky-400/50 text-sky-100 hover:bg-sky-800 cursor-pointer">Putar Watak</button>
+                </div>
+                <button onclick="toggleRenderMode()" id="btnRenderMode" class="px-2 py-0.5 rounded bg-cyan-500/25 border border-cyan-300/75 text-cyan-100 font-semibold hover:bg-cyan-500/40 cursor-pointer">
+                  Mod: Hologram
+                </button>
+              </div>
+
+              <!-- 3D Hologram Character Canvas -->
+              <div class="relative flex-1 w-full min-h-[205px]">
+                <canvas id="holoCanvas" class="w-full h-full block"></canvas>
+
+                <!-- Rakaat & Posture Tag -->
+                <div class="pointer-events-none absolute top-1.5 left-2.5 flex flex-col gap-1">
+                  <span id="rakaatBadge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-500/35 border border-sky-300/80 text-white self-start">Rakaat 1 / 2</span>
+                  <span id="postureCallout" class="px-2 py-0.5 rounded text-[10px] font-medium bg-[#071a38]/85 border border-amber-300/50 text-amber-200 max-w-[185px]">Angkat tangan • Niat</span>
+                </div>
+
+                <!-- Glowing Cyan Video Player Controls (No Audio!) -->
+                <div class="absolute bottom-1.5 inset-x-2.5 z-20">
+                  <div class="cyan-pill rounded-full px-2.5 py-1 flex items-center gap-1.5">
+                    <button onclick="togglePlay()" id="playPauseBtn" class="w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-sky-400/30 border border-sky-200 text-white hover:bg-sky-400/50 cursor-pointer">
+                      <span id="playIcon" class="text-[11px] ml-0.5">▶</span>
+                    </button>
+                    <button onclick="prevStep()" class="w-5 h-5 rounded-full flex items-center justify-center text-sky-100 hover:bg-sky-400/25 text-[11px] cursor-pointer">⏮</button>
+                    <div class="flex-1 flex flex-col gap-0.5 min-w-0">
+                      <input id="stepSlider" type="range" min="0" max="14" value="0" oninput="goToStep(parseInt(this.value, 10))" class="holo-slider w-full" />
+                      <div class="flex items-center justify-between text-[9px] text-sky-200 px-0.5">
+                        <span id="sliderStepLabel" class="truncate font-semibold">1/15 • R1 Niat &amp; Takbir</span>
+                        <span id="sliderStatus">Jeda</span>
+                      </div>
+                    </div>
+                    <button onclick="nextStep()" class="w-5 h-5 rounded-full flex items-center justify-center text-sky-100 hover:bg-sky-400/25 text-[11px] cursor-pointer">⏭</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Live Arabic & Malay Step Box Integrated Inside Chamber -->
+              <div class="mx-2 mb-2 p-2 rounded-lg bg-[#06142c]/92 border border-amber-300/45 text-white space-y-1 relative z-20">
+                <div class="flex items-center justify-between gap-1.5">
+                  <div id="stepTitle" class="text-[11px] font-bold text-[#ffdf85] truncate">1. Niat &amp; Takbiratul Ihram (Rakaat 1)</div>
+                  <select id="stepJumpSelect" onchange="goToStep(parseInt(this.value, 10))" class="text-[10px] px-1.5 py-0.5 rounded bg-[#102952] text-sky-100 border border-sky-400/50 outline-none cursor-pointer"></select>
+                </div>
+                <div id="stepArabic" class="arabic-text text-xs sm:text-sm text-white bg-[#0d244c] rounded px-2 py-0.5 border border-sky-400/30 text-right truncate">
+                  أُصَلِّي سُنَّةَ تَحِيَّةِ الْمَسْجِدِ رَكْعَتَيْنِ لِلَّهِ تَعَالَى
+                </div>
+                <p id="stepDesc" class="text-[10px] text-sky-100 leading-snug line-clamp-2">
+                  Berdiri tegak menghadap kiblat, angkat kedua-dua tangan sambil bertakbir dan berniat solat sunat Tahiyatul Masjid dua rakaat kerana Allah Taala.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 1B. BACK WALL (480w × 420h, z = -110px) — Physical Enclosure Back! -->
+          <div class="face-single mat-ivory rounded-xl p-3.5 flex flex-col justify-between"
+               style="width: 480px; height: 420px; left: -240px; top: -210px; transform: rotateY(180deg) translateZ(110px);">
+            <div class="arabesque-trim h-4 rounded-t"></div>
+            <div class="mat-navy flex-1 my-2 rounded-xl p-5 flex flex-col items-center justify-between text-center text-white">
+              <div class="text-[11px] uppercase tracking-widest text-amber-300/80 font-semibold">Bahagian Belakang Prototaip Fizikal</div>
+              <div class="space-y-2">
+                <div class="w-16 h-16 mx-auto rounded-full border-2 border-amber-300/70 flex items-center justify-center bg-sky-950/60">
+                  <svg viewBox="0 0 64 64" width="42" height="42">
+                    <path d="M32 6 C29 10 31 13 35 14 C31 15 28 12 29 8.5 C29.5 7 30.8 6.3 32 6Z" fill="#ffe48c"/>
+                    <path d="M16 38 C18 22 25 18 32 18 C39 18 46 22 48 38 Z" fill="#f0c35e"/>
+                    <rect x="12" y="38" width="40" height="14" rx="2" fill="#173a70" stroke="#f0c35e" stroke-width="2"/>
+                    <path d="M27 52 V44 C27 41.5 29.2 40 32 40 C34.8 40 37 41.5 37 44 V52" fill="#38bdf8"/>
+                  </svg>
+                </div>
+                <div class="text-base font-extrabold text-[#ffdf85] tracking-wide">KOTAK ILMU 3D</div>
+                <div class="text-xs text-sky-200">Solat Sunat Tahiyatul Masjid • KSSM Tingkatan 3</div>
+              </div>
+              <!-- Physical Spec & Ventilation Grille Mockup -->
+              <div class="w-full grid grid-cols-2 gap-2 text-[10px] text-left">
+                <div class="p-2 rounded-lg bg-black/35 border border-amber-300/30 space-y-0.5">
+                  <div class="font-bold text-amber-200">Dimensi Cadangan:</div>
+                  <div class="text-sky-100">Kotak: 48 × 42 × 22 cm</div>
+                  <div class="text-sky-100">Tapak: 56 × 7 × 37 cm</div>
+                </div>
+                <div class="p-2 rounded-lg bg-black/35 border border-amber-300/30 space-y-0.5">
+                  <div class="font-bold text-amber-200">Akses Servis Belakang:</div>
+                  <div class="text-sky-100">• Panel bateri / LED 5V</div>
+                  <div class="text-sky-100">• Lubang pengudaraan</div>
+                </div>
+              </div>
+            </div>
+            <div class="arabesque-trim h-4 rounded-b"></div>
+          </div>
+
+          <!-- 1C. RIGHT SIDE WALL (220w × 420h, x = +240px) -->
+          <div class="face-single mat-ivory p-3 flex flex-col justify-between"
+               style="width: 220px; height: 420px; left: -110px; top: -210px; transform: rotateY(90deg) translateZ(240px);">
+            <div class="arabesque-trim h-4 rounded-t"></div>
+            <div class="mat-navy flex-1 my-2 rounded-xl p-3 flex flex-col items-center justify-between text-center">
+              <span class="text-[10px] uppercase tracking-widest text-amber-300/80 font-semibold">Sisi Kanan Kotak</span>
+              <div class="w-24 h-44 rounded-t-full border-2 border-amber-300/55 bg-sky-950/40 flex items-center justify-center">
+                <div class="text-center px-2 space-y-1">
+                  <div class="text-lg">🕌</div>
+                  <div class="text-[10px] text-amber-200 font-semibold">Panel Dinding Kanan</div>
+                  <div class="text-[9px] text-sky-200/80">Kedalaman 22 cm</div>
+                </div>
+              </div>
+              <span class="text-[10px] text-amber-200/75">Engsel Pintu di Tepi Kiri ◀</span>
+            </div>
+            <div class="arabesque-trim h-4 rounded-b"></div>
+          </div>
+
+          <!-- 1D. LEFT SIDE WALL (220w × 420h, x = -240px) -->
+          <div class="face-single mat-ivory p-3 flex flex-col justify-between"
+               style="width: 220px; height: 420px; left: -110px; top: -210px; transform: rotateY(-90deg) translateZ(240px);">
+            <div class="arabesque-trim h-4 rounded-t"></div>
+            <div class="mat-navy flex-1 my-2 rounded-xl p-3 flex flex-col items-center justify-between text-center">
+              <span class="text-[10px] uppercase tracking-widest text-amber-300/80 font-semibold">Sisi Kiri Kotak</span>
+              <div class="w-24 h-44 rounded-t-full border-2 border-amber-300/55 bg-sky-950/40 flex items-center justify-center">
+                <div class="text-center px-2 space-y-1">
+                  <div class="text-lg">🕌</div>
+                  <div class="text-[10px] text-amber-200 font-semibold">Panel Dinding Kiri</div>
+                  <div class="text-[9px] text-sky-200/80">Kedalaman 22 cm</div>
+                </div>
+              </div>
+              <span class="text-[10px] text-amber-200/75">▶ Engsel Pintu di Tepi Kanan</span>
+            </div>
+            <div class="arabesque-trim h-4 rounded-b"></div>
+          </div>
+
+          <!-- 1E. TOP ROOF DECK (480w × 220d, y = -210px) -->
+          <div class="face-single mat-ivory p-3 flex items-center justify-center"
+               style="width: 480px; height: 220px; left: -240px; top: -110px; transform: rotateX(90deg) translateZ(210px);">
+            <div class="w-full h-full rounded-xl border-2 border-[#b98d3c] bg-[#d9b879]/60 flex items-center justify-center">
+              <!-- Circular Dome Base Seat -->
+              <div class="w-44 h-44 rounded-full border-4 border-[#9c7026] bg-gradient-to-br from-[#f2d082] to-[#ad7d28]"></div>
+            </div>
+          </div>
+
+          <!-- 1F. BOTTOM UNDERSIDE OF BOX (480w × 220d, y = +210px) -->
+          <div class="face-single"
+               style="width: 480px; height: 220px; left: -240px; top: -110px; transform: rotateX(-90deg) translateZ(210px); background: #2c2419;">
+          </div>
+
+          <!-- ===============================================================
+               2. TRUE 3D SCULPTURAL GOLDEN DOME & PARAPET ON TOP (y = -210px)
+               =============================================================== -->
+          <div class="preserve-3d pointer-events-none" style="position: absolute; left: 0; top: -210px;">
+            <!-- 3D Raised Parapet Crown (460w × 28h × 200d) -->
+            <div class="face-single arabesque-trim" style="width: 460px; height: 28px; left: -230px; top: -28px; transform: translateZ(100px);"></div>
+            <div class="face-single arabesque-trim" style="width: 460px; height: 28px; left: -230px; top: -28px; transform: rotateY(180deg) translateZ(100px);"></div>
+            <div class="face-single arabesque-trim" style="width: 200px; height: 28px; left: -100px; top: -28px; transform: rotateY(90deg) translateZ(230px);"></div>
+            <div class="face-single arabesque-trim" style="width: 200px; height: 28px; left: -100px; top: -28px; transform: rotateY(-90deg) translateZ(230px);"></div>
+            <div class="face-single mat-ivory-edge" style="width: 460px; height: 200px; left: -230px; top: -100px; transform: translateY(-28px) rotateX(90deg);"></div>
+
+            <!-- 3D Golden Dome Built from 6 Radial Intersecting Ribbed Slices + Rings (Looks Round from ALL 360°!) -->
+            <div class="preserve-3d" style="position: absolute; left: 0; top: -28px;">
+              <!-- Horizontal Circular Gold Rings so top-down views look completely solid -->
+              <div class="face-double rounded-full" style="width: 176px; height: 176px; left: -88px; top: -88px; transform: translateY(-4px) rotateX(90deg); background: radial-gradient(circle, #f3c659, #b27a1c); border: 3px solid #ffe49c;"></div>
+              <div class="face-double rounded-full" style="width: 152px; height: 152px; left: -76px; top: -76px; transform: translateY(-22px) rotateX(90deg); background: radial-gradient(circle, #f7cf6a, #ba8222); border: 2px solid #ffe9ad;"></div>
+              <div class="face-double rounded-full" style="width: 108px; height: 108px; left: -54px; top: -54px; transform: translateY(-44px) rotateX(90deg); background: radial-gradient(circle, #fbe08c, #c9922c); border: 2px solid #fff2c4;"></div>
+              <div class="face-double rounded-full" style="width: 56px; height: 56px; left: -28px; top: -28px; transform: translateY(-60px) rotateX(90deg); background: radial-gradient(circle, #fff3c0, #d69e32);"></div>
+
+              <!-- 6 Intersecting Vertical Dome Profiles (0°, 30°, 60°, 90°, 120°, 150°) -->
+              <div id="domeSlicesContainer" class="preserve-3d"></div>
+            </div>
+          </div>
+
+          <!-- ===============================================================
+               3. SOLID 3D HINGED LEFT DOOR (14px thick: Front Cover + Inner TV)
+               =============================================================== -->
+          <div class="door-pivot door-pivot-left">
+            <!-- Outer Front Cover (z = +14px) -->
+            <div class="face-single door-outer-cover mat-ivory rounded-l-xl p-2.5 flex flex-col justify-between cursor-pointer"
+                 style="width: 240px; height: 420px; left: 0; top: 0; transform: translateZ(14px);"
+                 onclick="handleDoorCoverClick(event)">
+              <div class="arabesque-trim h-3.5 rounded-t"></div>
+              <div class="mat-navy flex-1 my-1.5 rounded-l-lg p-3.5 flex flex-col justify-between items-end text-right relative overflow-hidden">
+                <span class="text-[10px] uppercase tracking-widest text-amber-300/80 font-semibold self-start">Tingkatan 3</span>
+                <div class="my-auto pr-2 space-y-1">
+                  <div class="text-lg font-extrabold text-[#ffdf85] leading-none">KOTAK</div>
+                  <div class="text-xs font-semibold text-sky-200">Solat Sunat</div>
+                  <div class="text-[10px] text-amber-200/80">Pintu Kiri • TV</div>
+                </div>
+                <!-- Left Half Golden Clasp -->
+                <div class="absolute right-0 top-1/2 -translate-y-1/2 w-7 h-14 rounded-l-full border-y-2 border-l-2 border-[#ffd978] bg-gradient-to-b from-[#f4cb68] to-[#9b6d1f] flex items-center justify-center shadow">
+                  <span class="text-[10px] font-bold text-[#102342] ml-1">◀</span>
+                </div>
+                <span class="text-[10px] text-amber-200/70">Klik untuk buka</span>
+              </div>
+              <div class="arabesque-trim h-3.5 rounded-b"></div>
+            </div>
+
+            <!-- Inner Interactive Face: TV INTERAKTIF (z = 0, facing -Z when closed -> viewer when open!) -->
+            <div class="face-single door-inner-interactive mat-ivory rounded-xl p-2 flex flex-col justify-between"
+                 style="width: 240px; height: 420px; left: 0; top: 0; transform: rotateY(180deg) translateZ(0px);">
+              <div class="flex items-center justify-between mb-1 px-1">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#3b280c] flex items-center gap-1">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-600 inline-block"></span> TV Interaktif
+                </span>
+                <span class="text-[10px] font-semibold text-[#6b4b18]">Pilih Topik</span>
+              </div>
+
+              <div class="mat-navy rounded-lg p-1.5 flex-1 flex flex-col justify-between gap-1.5 overflow-hidden">
+                <div class="grid grid-cols-12 gap-1.5 items-stretch">
+                  <!-- Ustaz Character -->
+                  <div class="col-span-6 rounded-md overflow-hidden relative border border-sky-400/30 flex items-end"
+                       style="background: linear-gradient(180deg, #5f86b8 0%, #375a88 55%, #1d365c 100%); height: 162px;">
+                    <svg viewBox="0 0 180 210" class="w-full h-full absolute inset-0" preserveAspectRatio="xMidYMax slice">
+                      <defs>
+                        <linearGradient id="bajuUstaz" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stop-color="#c3d4ea"/><stop offset="100%" stop-color="#7c98be"/>
+                        </linearGradient>
+                        <linearGradient id="skinUstaz" x1="0%" y1="0%" x2="0%" y2="100%">
+                          <stop offset="0%" stop-color="#e8b893"/><stop offset="100%" stop-color="#cf966d"/>
+                        </linearGradient>
+                      </defs>
+                      <path d="M12 180 V65 Q45 25 78 65 V180 Z" fill="#89b0db" opacity="0.28"/>
+                      <path d="M102 180 V65 Q135 25 168 65 V180 Z" fill="#89b0db" opacity="0.28"/>
+                      <path d="M22 210 C25 152 46 132 70 128 L110 128 C134 132 155 152 158 210 Z" fill="url(#bajuUstaz)" stroke="#6c87ad"/>
+                      <path d="M74 123 L106 123 L103 136 L77 136 Z" fill="#b5cae4"/>
+                      <rect x="87" y="135" width="6" height="44" rx="2" fill="#8aa5ca"/>
+                      <circle cx="90" cy="144" r="2" fill="#f1f5f9"/><circle cx="90" cy="154" r="2" fill="#f1f5f9"/><circle cx="90" cy="164" r="2" fill="#f1f5f9"/>
+                      <path d="M44 190 C46 172 56 164 68 166 C74 167 76 173 72 178 C66 184 62 192 58 202 Z" fill="url(#skinUstaz)"/>
+                      <rect x="81" y="108" width="18" height="20" rx="5" fill="#c98f66"/>
+                      <path d="M68 72 C68 54 112 54 112 72 L111 94 C110 110 99 118 90 118 C81 118 70 110 69 94 Z" fill="url(#skinUstaz)"/>
+                      <circle cx="80" cy="85" r="2.4" fill="#1b1512"/><circle cx="100" cy="85" r="2.4" fill="#1b1512"/>
+                      <ellipse cx="90" cy="105" rx="5" ry="2" fill="#8b4238"/>
+                      <path d="M64 68 L67 36 C78 32 102 32 113 36 L116 68 C104 65 76 65 64 68 Z" fill="#15171e" stroke="#2e3342"/>
+                    </svg>
+                    <div class="relative z-10 m-1 px-1.5 py-0.5 rounded bg-black/60 text-[9px] text-sky-200">Ustaz</div>
+                  </div>
+                  <!-- Topic Buttons -->
+                  <div class="col-span-6 flex flex-col justify-center gap-1.5">
+                    <div class="text-center text-[11px] font-bold text-[#ffdf85]">Pilih Topik:</div>
+                    <button onclick="selectTopic('pengertian')" id="btn-pengertian" class="topic-btn active rounded-lg px-1.5 py-1.5 flex items-center gap-1 text-left text-white cursor-pointer">
+                      <span class="text-xs">📖</span><span class="text-[11px] font-semibold">Pengertian</span>
+                    </button>
+                    <button onclick="selectTopic('dalil')" id="btn-dalil" class="topic-btn rounded-lg px-1.5 py-1.5 flex items-center gap-1 text-left text-white cursor-pointer">
+                      <span class="text-xs">⚖️</span><span class="text-[11px] font-semibold">Dalil</span>
+                    </button>
+                    <button onclick="selectTopic('hukum')" id="btn-hukum" class="topic-btn rounded-lg px-1.5 py-1.5 flex items-center gap-1 text-left text-white cursor-pointer">
+                      <span class="text-xs">📜</span><span class="text-[11px] font-semibold">Hukum</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Subtitle Box -->
+                <div class="rounded-lg p-2 border border-sky-400/45 bg-[#08162e]/95 text-slate-100 space-y-1 flex-1 flex flex-col justify-center overflow-y-auto">
+                  <div id="tvTopicBadge" class="text-[10px] font-bold text-[#ffd978]">Pengertian Solat Sunat Tahiyatul Masjid</div>
+                  <div id="tvArabicBox" class="hidden arabic-text text-xs text-[#ffe8a3] bg-[#0e2347] rounded px-1.5 py-1 border border-amber-400/30 text-right"></div>
+                  <p id="tvSubtitle" class="text-[10px] leading-snug text-slate-100">
+                    Solat Sunat Tahiyatul Masjid ialah solat sunat dua rakaat yang dilakukan sebaik sahaja masuk ke dalam masjid, sebelum duduk, sebagai tanda menghormati masjid.
+                  </p>
+                </div>
+              </div>
+              <div class="arabesque-trim h-3 rounded-b mt-1"></div>
+            </div>
+
+            <!-- 4 Solid 14px Thickness Edges of Left Door -->
+            <div class="face-single mat-ivory-edge" style="width: 14px; height: 420px; left: 233px; top: 0; transform: translateZ(7px) rotateY(90deg);"></div>
+            <div class="face-single mat-ivory-edge" style="width: 14px; height: 420px; left: -7px; top: 0; transform: translateZ(7px) rotateY(-90deg);"></div>
+            <div class="face-single mat-ivory-edge" style="width: 240px; height: 14px; left: 0; top: -7px; transform: translateZ(7px) rotateX(90deg);"></div>
+            <div class="face-single mat-ivory-edge" style="width: 240px; height: 14px; left: 0; top: 413px; transform: translateZ(7px) rotateX(-90deg);"></div>
+          </div>
+
+          <!-- ===============================================================
+               4. SOLID 3D HINGED RIGHT DOOR (14px thick: Front Cover + Info)
+               =============================================================== -->
+          <div class="door-pivot door-pivot-right">
+            <!-- Outer Front Cover (z = +14px) -->
+            <div class="face-single door-outer-cover mat-ivory rounded-r-xl p-2.5 flex flex-col justify-between cursor-pointer"
+                 style="width: 240px; height: 420px; left: 0; top: 0; transform: translateZ(14px);"
+                 onclick="handleDoorCoverClick(event)">
+              <div class="arabesque-trim h-3.5 rounded-t"></div>
+              <div class="mat-navy flex-1 my-1.5 rounded-r-lg p-3.5 flex flex-col justify-between items-start text-left relative overflow-hidden">
+                <span class="text-[10px] uppercase tracking-widest text-amber-300/80 font-semibold self-end">KSSM</span>
+                <div class="my-auto pl-2 space-y-1">
+                  <div class="text-lg font-extrabold text-[#ffdf85] leading-none">ILMU 3D</div>
+                  <div class="text-xs font-semibold text-sky-200">Tahiyatul Masjid</div>
+                  <div class="text-[10px] text-amber-200/80">Pintu Kanan • Info</div>
+                </div>
+                <!-- Right Half Golden Clasp -->
+                <div class="absolute left-0 top-1/2 -translate-y-1/2 w-7 h-14 rounded-r-full border-y-2 border-r-2 border-[#ffd978] bg-gradient-to-b from-[#f4cb68] to-[#9b6d1f] flex items-center justify-center shadow">
+                  <span class="text-[10px] font-bold text-[#102342] mr-1">▶</span>
+                </div>
+                <span class="text-[10px] text-amber-200/70 self-end">Putar 360° bebas</span>
+              </div>
+              <div class="arabesque-trim h-3.5 rounded-b"></div>
+            </div>
+
+            <!-- Inner Interactive Face: MAKLUMAT SOLAT (z = 0, facing viewer when open!) -->
+            <div class="face-single door-inner-interactive mat-ivory rounded-xl p-2 flex flex-col justify-between"
+                 style="width: 240px; height: 420px; left: 0; top: 0; transform: rotateY(180deg) translateZ(0px);">
+              <div class="flex items-center justify-between mb-1 px-1">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-[#3b280c]">Bahagian Kanan</span>
+                <span class="text-[10px] font-semibold text-[#6b4b18]">Klik kad</span>
+              </div>
+
+              <div class="mat-navy rounded-lg p-2 flex-1 flex flex-col justify-between gap-1.5 text-white overflow-y-auto">
+                <div class="text-center space-y-0.5">
+                  <svg viewBox="0 0 100 30" class="w-12 h-auto mx-auto">
+                    <path d="M50 2 C48 5 49 7 52 7.5 C49.5 8.5 47 6.5 47.6 4 Z" fill="#ffe48c"/>
+                    <path d="M32 21 C34 10 42 7 50 7 C58 7 66 10 68 21 Z" fill="#f0c35e"/>
+                    <rect x="16" y="21" width="68" height="6" rx="1.5" fill="#d4a342"/>
+                  </svg>
+                  <h2 class="text-[11px] font-bold leading-tight text-[#ffdf85]">Maklumat Solat<br/>Tahiyatul Masjid</h2>
+                </div>
+
+                <div class="space-y-1.5 flex-1 flex flex-col justify-center">
+                  <button onclick="toggleInfoDetail('rakaat')" class="info-card-gold w-full rounded-lg p-1.5 text-left cursor-pointer">
+                    <div class="flex items-start gap-1.5">
+                      <span class="text-sm shrink-0">👥</span>
+                      <div>
+                        <div class="text-[10px] font-bold text-[#ffdf85]">Bilangan Rakaat:</div>
+                        <div class="text-[11px] font-semibold text-white">2 Rakaat</div>
+                        <p id="detail-rakaat" class="hidden mt-1 pt-1 border-t border-amber-300/25 text-[9.5px] text-sky-100 leading-snug">
+                          2 rakaat dengan 1 salam. Sunat baca al-Kafirun (R1) &amp; al-Ikhlas (R2).
+                        </p>
+                      </div>
+                    </div>
+                  </button>
+
+                  <button onclick="toggleInfoDetail('waktu')" class="info-card-gold w-full rounded-lg p-1.5 text-left cursor-pointer">
+                    <div class="flex items-start gap-1.5">
+                      <span class="text-sm shrink-0">🕒</span>
+                      <div>
+                        <div class="text-[10px] font-bold text-[#ffdf85]">Waktu:</div>
+                        <div class="text-[10px] text-white leading-snug">Setiap kali masuk ke dalam masjid, sebelum duduk</div>
+                        <p id="detail-waktu" class="hidden mt-1 pt-1 border-t border-amber-300/25 text-[9.5px] text-sky-100 leading-snug">
+                          Gugur tuntutan jika sengaja duduk dahulu. Hanya di masjid (bukan surau biasa).
+                        </p>
+                      </div>
+                    </div>
+                  </button>
+
+                  <button onclick="toggleInfoDetail('cara')" class="info-card-gold w-full rounded-lg p-1.5 text-left cursor-pointer">
+                    <div class="flex items-start gap-1.5">
+                      <span class="text-sm shrink-0">👤</span>
+                      <div>
+                        <div class="text-[10px] font-bold text-[#ffdf85]">Cara Melaksanakan:</div>
+                        <div class="text-[11px] font-semibold text-white">Bersendirian</div>
+                        <p id="detail-cara" class="hidden mt-1 pt-1 border-t border-amber-300/25 text-[9.5px] text-sky-100 leading-snug">
+                          Dilaksanakan secara munfarid. Jika iqamat dilaungkan, terus sertai jemaah fardu.
+                        </p>
+                      </div>
+                    </div>
+                  </button>
+                </div>
+
+                <div class="rounded px-2 py-1 bg-amber-400/10 border border-amber-300/35 text-[9.5px] text-amber-100 leading-snug">
+                  <strong class="text-[#ffdf85]">Hikmah:</strong> Memuliakan rumah Allah &amp; melatih jiwa khusyuk.
+                </div>
+              </div>
+              <div class="arabesque-trim h-3 rounded-b mt-1"></div>
+            </div>
+
+            <!-- 4 Solid 14px Thickness Edges of Right Door -->
+            <div class="face-single mat-ivory-edge" style="width: 14px; height: 420px; left: 233px; top: 0; transform: translateZ(7px) rotateY(90deg);"></div>
+            <div class="face-single mat-ivory-edge" style="width: 14px; height: 420px; left: -7px; top: 0; transform: translateZ(7px) rotateY(-90deg);"></div>
+            <div class="face-single mat-ivory-edge" style="width: 240px; height: 14px; left: 0; top: -7px; transform: translateZ(7px) rotateX(90deg);"></div>
+            <div class="face-single mat-ivory-edge" style="width: 240px; height: 14px; left: 0; top: 413px; transform: translateZ(7px) rotateX(-90deg);"></div>
+          </div>
+
+          <!-- Floating CTA Button in Front of Closed Doors -->
+          <div id="closedCta" class="face-single flex items-center justify-center pointer-events-none"
+               style="width: 260px; height: 50px; left: -130px; top: 120px; transform: translateZ(132px);">
+            <button onclick="openBox()" class="pointer-events-auto open-cta-glow px-5 py-2 rounded-full font-bold text-xs text-[#102342] cursor-pointer"
+                    style="background: linear-gradient(180deg, #fff1ba 0%, #e7ba56 100%); border: 2px solid #fff7d6;">
+              ✨ Klik Untuk Buka Kotak
+            </button>
+          </div>
+
+          <!-- ===============================================================
+               5. SOLID 3D STEPPED BASE PEDESTAL (560w × 74h × 370d)
+                  Centered at y = +247px, z = +55px (front lip = +240px!)
+               =============================================================== -->
+          <div class="preserve-3d" style="position: absolute; left: 0; top: 247px; transform: translateZ(55px);">
+
+            <!-- 5A. BASE FRONT FACE: LED RIM + 4 INTERACTIVE BUTTONS (z = +185px) -->
+            <div class="face-single mat-pedestal flex flex-col justify-between p-1.5"
+                 style="width: 560px; height: 74px; left: -280px; top: -37px; transform: translateZ(185px);">
+              <div class="led-bar rounded-full"></div>
+              <div class="mat-navy rounded-lg px-2 py-1 flex-1 mt-1 flex items-center gap-1.5">
+                <button onclick="openModal('quizModal')" class="flex-1 flex items-center justify-center gap-1.5 px-1.5 py-1.5 rounded bg-[#0f2447]/90 hover:bg-[#1a3e78] border border-amber-300/45 text-left transition cursor-pointer">
+                  <span class="text-sm shrink-0">📖</span>
+                  <span class="text-[10px] font-semibold text-amber-100 leading-tight">Pembelajaran Aktif</span>
+                </button>
+                <button onclick="openModal('audioSpecModal')" class="flex-1 flex items-center justify-center gap-1.5 px-1.5 py-1.5 rounded bg-[#0f2447]/90 hover:bg-[#1a3e78] border border-amber-300/45 text-left transition cursor-pointer">
+                  <span class="text-sm shrink-0">🔊</span>
+                  <span class="text-[10px] font-semibold text-amber-100 leading-tight">Audio Panduan</span>
+                </button>
+                <button onclick="handleHoloBaseBtn()" class="flex-1 flex items-center justify-center gap-1.5 px-1.5 py-1.5 rounded bg-[#0f2447]/90 hover:bg-[#1a3e78] border border-amber-300/45 text-left transition cursor-pointer">
+                  <span class="text-sm shrink-0">💡</span>
+                  <span class="text-[10px] font-semibold text-amber-100 leading-tight">Teknologi Hologram</span>
+                </button>
+                <button onclick="openModal('qrModal')" class="flex-1 flex items-center justify-center gap-1.5 px-1.5 py-1.5 rounded bg-[#0f2447]/90 hover:bg-[#1a3e78] border border-amber-300/45 text-left transition cursor-pointer">
+                  <span class="text-sm shrink-0">📲</span>
+                  <span class="text-[10px] font-semibold text-amber-100 leading-tight">Kod QR Akses Tambahan</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 5B. BASE BACK FACE (z = -185px) -->
+            <div class="face-single mat-pedestal flex flex-col justify-between p-1.5"
+                 style="width: 560px; height: 74px; left: -280px; top: -37px; transform: rotateY(180deg) translateZ(185px);">
+              <div class="led-bar rounded-full"></div>
+              <div class="mat-navy rounded-lg px-4 py-1 flex-1 mt-1 flex items-center justify-between text-[10px] text-amber-200/85">
+                <span>Tapak Belakang • Kotak Ilmu 3D</span>
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded bg-black/50 border border-slate-500 font-mono text-[9px] text-sky-200">USB-C 5V</span>
+                  <span class="px-2 py-0.5 rounded bg-emerald-900/60 border border-emerald-400/50 text-[9px] text-emerald-200">SUIS LED: ON</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 5C. BASE RIGHT SIDE (370w × 74h, x = +280px) -->
+            <div class="face-single mat-pedestal flex flex-col justify-between p-1.5"
+                 style="width: 370px; height: 74px; left: -185px; top: -37px; transform: rotateY(90deg) translateZ(280px);">
+              <div class="led-bar rounded-full"></div>
+              <div class="arabesque-trim flex-1 mt-1 rounded"></div>
+            </div>
+
+            <!-- 5D. BASE LEFT SIDE (370w × 74h, x = -280px) -->
+            <div class="face-single mat-pedestal flex flex-col justify-between p-1.5"
+                 style="width: 370px; height: 74px; left: -185px; top: -37px; transform: rotateY(-90deg) translateZ(280px);">
+              <div class="led-bar rounded-full"></div>
+              <div class="arabesque-trim flex-1 mt-1 rounded"></div>
+            </div>
+
+            <!-- 5E. BASE TOP DECK WITH BUILT-IN BLUE SEJADAH FRONT PLATFORM (560w × 370d, y = -37px) -->
+            <div class="face-single mat-pedestal-top p-3 flex flex-col justify-end items-center"
+                 style="width: 560px; height: 370px; left: -280px; top: -185px; transform: rotateX(90deg) translateZ(37px);">
+              <!-- Blue Sejadah lying flat on the front 120px platform right in front of the hologram! -->
+              <div class="sejadah-surface w-[440px] h-[112px] rounded-lg flex items-center justify-center relative">
+                <div class="border border-amber-300/60 rounded w-[414px] h-[88px] flex items-center justify-center">
+                  <span class="text-[11px] font-bold tracking-widest uppercase text-amber-200/80">Sejadah Pentas Hologram 3D</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 5F. BASE BOTTOM UNDERSIDE WITH 4 RUBBER FEET (560w × 370d, y = +37px) -->
+            <div class="face-single p-5 flex flex-col justify-between"
+                 style="width: 560px; height: 370px; left: -280px; top: -185px; transform: rotateX(-90deg) translateZ(37px); background: #171412; border: 2px solid #5c431a;">
+              <div class="flex justify-between">
+                <div class="w-8 h-8 rounded-full bg-neutral-700 border border-neutral-500"></div>
+                <div class="w-8 h-8 rounded-full bg-neutral-700 border border-neutral-500"></div>
+              </div>
+              <div class="text-center text-xs text-amber-200/60 font-mono">TAPAK BAWAH • 4 PAD GETAH ANTI-GELINCIR</div>
+              <div class="flex justify-between">
+                <div class="w-8 h-8 rounded-full bg-neutral-700 border border-neutral-500"></div>
+                <div class="w-8 h-8 rounded-full bg-neutral-700 border border-neutral-500"></div>
+              </div>
+            </div>
+
+          </div><!-- /5. Stepped Base Pedestal -->
+
+        </div><!-- /1. Main Box Group -->
+      </div><!-- /worldGimbal -->
+
+    </section>
+
+  </div>
+
+  <!-- =====================================================================
+       MODALS (PEMBELAJARAN AKTIF / AUDIO SPEC / KOD QR)
+       ===================================================================== -->
+  <div id="quizModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
+        <div>
+          <h3 class="text-base font-bold">Pembelajaran Aktif — Kuiz Tingkatan 3</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">Uji kefahaman Solat Sunat Tahiyatul Masjid</p>
+        </div>
+        <button onclick="closeModal('quizModal')" class="w-8 h-8 rounded-lg border border-[var(--border)] flex items-center justify-center text-sm hover:bg-[var(--content)] cursor-pointer">✕</button>
+      </div>
+      <div id="quizBody" class="space-y-3"></div>
+      <div class="flex items-center justify-between pt-2 border-t border-[var(--border)]">
+        <span id="quizScore" class="text-xs font-semibold text-[var(--muted-foreground)]">Skor: 0 / 5</span>
+        <button onclick="resetQuiz()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] cursor-pointer">Ulang Kuiz</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="audioSpecModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
+        <h3 class="text-base font-bold">Slot Fizikal: Audio Panduan</h3>
+        <button onclick="closeModal('audioSpecModal')" class="w-8 h-8 rounded-lg border border-[var(--border)] flex items-center justify-center text-sm hover:bg-[var(--content)] cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+        Prototaip digital ini dipaparkan dalam <strong>mod visual sahaja (tanpa audio)</strong>. Butang ini diletakkan pada tapak kotak sebagai penanda kedudukan modul pembesar suara bagi binaan fizikal nanti.
+      </p>
+      <div class="text-right">
+        <button onclick="closeModal('audioSpecModal')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="qrModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-[var(--border)] pb-3">
+        <div>
+          <h3 class="text-base font-bold">Kod QR Akses Tambahan — Nota Poket T3</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">Solat Sunat Tahiyatul Masjid (KSSM Tingkatan 3)</p>
+        </div>
+        <button onclick="closeModal('qrModal')" class="w-8 h-8 rounded-lg border border-[var(--border)] flex items-center justify-center text-sm hover:bg-[var(--content)] cursor-pointer">✕</button>
+      </div>
+      <div class="flex flex-col sm:flex-row items-center gap-4 bg-[var(--content)] p-4 rounded-xl border border-[var(--border)]">
+        <div class="bg-white p-2.5 rounded-xl shrink-0 border border-slate-300">
+          <svg viewBox="0 0 100 100" width="104" height="104" fill="#0b1b36">
+            <rect x="4" y="4" width="26" height="26" rx="3" fill="none" stroke="#0b1b36" stroke-width="5"/><rect x="11" y="11" width="12" height="12" rx="1"/>
+            <rect x="70" y="4" width="26" height="26" rx="3" fill="none" stroke="#0b1b36" stroke-width="5"/><rect x="77" y="11" width="12" height="12" rx="1"/>
+            <rect x="4" y="70" width="26" height="26" rx="3" fill="none" stroke="#0b1b36" stroke-width="5"/><rect x="11" y="77" width="12" height="12" rx="1"/>
+            <rect x="38" y="6" width="6" height="6"/><rect x="48" y="6" width="6" height="6"/><rect x="38" y="18" width="12" height="6"/><rect x="54" y="24" width="10" height="6"/>
+            <rect x="6" y="38" width="12" height="6"/><rect x="38" y="38" width="24" height="24" rx="4" fill="#174182"/>
+            <path d="M44 52 C44 46 56 46 56 52 Z" fill="#ffd978"/><rect x="43" y="52" width="14" height="5" fill="#ffd978"/>
+            <rect x="68" y="38" width="8" height="6"/><rect x="82" y="38" width="12" height="6"/><rect x="70" y="50" width="12" height="6"/>
+            <rect x="38" y="70" width="8" height="8"/><rect x="52" y="70" width="12" height="6"/><rect x="70" y="70" width="10" height="10"/><rect x="38" y="84" width="16" height="10"/>
+          </svg>
+        </div>
+        <div class="space-y-1 text-xs">
+          <div class="font-bold text-sm">Pelekat Kod QR pada Tapak Kotak</div>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            Pelajar boleh mengimbas Kod QR pada bahagian tapak kotak fizikal untuk akses nota ringkas dan latihan kendiri.
+          </p>
+        </div>
+      </div>
+      <div class="p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-1.5 text-xs">
+        <div><strong>1. Pengertian:</strong> Solat sunat 2 rakaat apabila masuk masjid sebelum duduk.</div>
+        <div><strong>2. Hukum:</strong> Sunat Muakkad.</div>
+        <div><strong>3. Dalil:</strong> <em>"Apabila salah seorang daripada kamu masuk ke dalam masjid, maka hendaklah dia solat dua rakaat sebelum duduk."</em> (HR al-Bukhari &amp; Muslim)</div>
+        <div><strong>4. Niat:</strong> <span class="arabic-text text-sm font-semibold">أُصَلِّي سُنَّةَ تَحِيَّةِ الْمَسْجِدِ رَكْعَتَيْنِ لِلَّهِ تَعَالَى</span></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. BUILD 6 RADIAL 3D GOLDEN DOME SLICES (SOLID 360° KUBAH + CRESCENT!)
+    // =========================================================================
+    (function build3DDome() {
+      const wrap = document.getElementById("domeSlicesContainer");
+      const angles = [0, 30, 60, 90, 120, 150];
+      angles.forEach((deg, idx) => {
+        const div = document.createElement("div");
+        div.className = "face-double";
+        div.style.cssText = `width: 190px; height: 112px; left: -95px; top: -112px; transform: rotateY(${deg}deg);`;
+        const showCrescent = idx === 0 || idx === 3;
+        div.innerHTML = `
+          <svg viewBox="0 0 190 112" width="190" height="112">
+            <defs>
+              <linearGradient id="dg${idx}" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fff4c4"/>
+                <stop offset="40%" stop-color="#f0c152"/>
+                <stop offset="78%" stop-color="#bd811f"/>
+                <stop offset="100%" stop-color="#7c500e"/>
+              </linearGradient>
+            </defs>
+            ${showCrescent ? `
+              <rect x="93.5" y="18" width="3" height="18" fill="#ffe694"/>
+              <circle cx="95" cy="34" r="4.5" fill="#f4c75c"/>
+              <path d="M98 2 C89 3 85 12 90 18 C95 22 103 19 105 13 C100 16 94 14 94 9 C94 5.5 96 3.2 98 2 Z" fill="#fff2ba"/>
+            ` : ""}
+            <path d="M8 110 C12 58 46 36 95 36 C144 36 178 58 182 110 Z" fill="url(#dg${idx})" stroke="#8e6014" stroke-width="1.5"/>
+            <path d="M95 36 L95 110" stroke="#ffeba8" stroke-width="1.2" opacity="0.65"/>
+            <path d="M95 36 C68 48 52 74 48 110" fill="none" stroke="#ffeba8" stroke-width="1" opacity="0.5"/>
+            <path d="M95 36 C122 48 138 74 142 110" fill="none" stroke="#7c500e" stroke-width="1" opacity="0.45"/>
+          </svg>`;
+        wrap.appendChild(div);
+      });
+    })();
+
+    // =========================================================================
+    // 2. DATA: TV TOPICS & 15-STEP 2-RAKAAT HOLOGRAM TUTORIAL (ZERO AUDIO)
+    // =========================================================================
+    const TV_TOPICS = {
+      pengertian: {
+        badge: "Pengertian Solat Sunat Tahiyatul Masjid",
+        arabic: "",
+        text: "Solat Sunat Tahiyatul Masjid ialah solat sunat dua rakaat yang dilakukan sebaik sahaja masuk ke dalam masjid, sebelum duduk, sebagai tanda menghormati masjid (rumah Allah SWT)."
+      },
+      dalil: {
+        badge: "Dalil Naqli (HR al-Bukhari & Muslim)",
+        arabic: "إِذَا دَخَلَ أَحَدُكُمُ الْمَسْجِدَ فَلْيَرْكَعْ رَكْعَتَيْنِ قَبْلَ أَنْ يَجْلِسَ",
+        text: "\"Apabila salah seorang daripada kamu masuk ke dalam masjid, maka hendaklah dia solat dua rakaat sebelum duduk.\" (Riwayat al-Bukhari & Muslim)"
+      },
+      hukum: {
+        badge: "Hukum Solat Sunat Tahiyatul Masjid",
+        arabic: "",
+        text: "Hukumnya ialah SUNAT MUAKKAD (sangat dituntut) bagi orang yang masuk masjid dalam keadaan berwuduk sebelum duduk. Gugur jika terus duduk dengan sengaja."
+      }
+    };
+
+    const PRAYER_STEPS = [
+      { rakaat: 1, short: "R1 • Niat & Takbir", title: "1. Niat & Takbiratul Ihram (Rakaat 1)", pose: "takbir", callout: "Angkat tangan • Niat dalam hati", arabic: "أُصَلِّي سُنَّةَ تَحِيَّةِ الْمَسْجِدِ رَكْعَتَيْنِ لِلَّهِ تَعَالَى", desc: "Berdiri tegak menghadap kiblat, angkat tangan bertakbir 'Allahu Akbar' disertakan niat solat sunat Tahiyatul Masjid dua rakaat kerana Allah Taala.", duration: 5.0 },
+      { rakaat: 1, short: "R1 • Al-Fatihah", title: "2. Qiyam & Al-Fatihah + Surah (Rakaat 1)", pose: "qiyam", callout: "Bersedekap • Pandang tempat sujud", arabic: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ۝ الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ ...", desc: "Tangan kanan di atas tangan kiri di antara pusat dan dada. Membaca Al-Fatihah (wajib) & surah lazim (al-Kafirun).", duration: 5.0 },
+      { rakaat: 1, short: "R1 • Rukuk", title: "3. Rukuk serta Tamakninah (Rakaat 1)", pose: "rukuk", callout: "Sudut 90° • Belakang rata", arabic: "سُبْحَانَ رَبِّيَ الْعَظِيمِ وَبِحَمْدِهِ (٣×)", desc: "Membongkok 90° dengan belakang rata dan kedua-dua tapak tangan memegang lutut serta bertamakninah.", duration: 4.5 },
+      { rakaat: 1, short: "R1 • Iktidal", title: "4. Iktidal serta Tamakninah (Rakaat 1)", pose: "iktidal", callout: "Bangun tegak semula", arabic: "سَمِعَ اللَّهُ لِمَنْ حَمِدَهُ ، رَبَّنَا لَكَ الْحَمْدُ", desc: "Bangun berdiri tegak daripada rukuk dengan tenang serta bertamakninah.", duration: 4.0 },
+      { rakaat: 1, short: "R1 • Sujud 1", title: "5. Sujud Pertama (Rakaat 1)", pose: "sujud", callout: "7 Anggota Sujud pada sejadah", arabic: "سُبْحَانَ رَبِّيَ الْأَعْلَى وَبِحَمْدِهِ (٣×)", desc: "Turun sujud dengan 7 anggota sujud (dahi, 2 tapak tangan, 2 lutut, 2 hujung kaki) serta tamakninah.", duration: 4.5 },
+      { rakaat: 1, short: "R1 • Duduk Antara 2 Sujud", title: "6. Duduk Antara Dua Sujud (Rakaat 1)", pose: "duduk_iftirasy", callout: "Duduk Iftirasy • Tangan di paha", arabic: "رَبِّ اغْفِرْ لِي وَارْحَمْنِي وَاجْبُرْنِي وَارْفَعْنِي وَارْزُقْنِي وَاهْدِنِي وَعَافِنِي وَاعْفُ عَنِّي", desc: "Duduk secara Iftirasy dengan tapak tangan di atas paha serta bertamakninah.", duration: 4.5 },
+      { rakaat: 1, short: "R1 • Sujud 2", title: "7. Sujud Kedua (Rakaat 1)", pose: "sujud", callout: "Lengkap Rakaat Pertama", arabic: "سُبْحَانَ رَبِّيَ الْأَعْلَى وَبِحَمْدِهِ (٣×)", desc: "Sujud kali kedua dengan tamakninah sebelum bangun berdiri ke Rakaat Kedua.", duration: 4.0 },
+      { rakaat: 2, short: "R2 • Al-Fatihah", title: "8. Bangun Rakaat 2 & Al-Fatihah", pose: "qiyam", callout: "Rakaat 2 • Bersedekap & Al-Fatihah", arabic: "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ ۝ الْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ ...", desc: "Bangun tegak, bersedekap lalu membaca Surah Al-Fatihah (wajib) & surah pendek (al-Ikhlas).", duration: 4.5 },
+      { rakaat: 2, short: "R2 • Rukuk", title: "9. Rukuk serta Tamakninah (Rakaat 2)", pose: "rukuk", callout: "Rakaat 2 • Sudut 90°", arabic: "سُبْحَانَ رَبِّيَ الْعَظِيمِ وَبِحَمْدِهِ (٣×)", desc: "Membongkok 90° dengan belakang rata dan tapak tangan memegang lutut serta tamakninah.", duration: 4.0 },
+      { rakaat: 2, short: "R2 • Iktidal", title: "10. Iktidal serta Tamakninah (Rakaat 2)", pose: "iktidal", callout: "Rakaat 2 • Tegak semula", arabic: "سَمِعَ اللَّهُ لِمَنْ حَمِدَهُ ، رَبَّنَا لَكَ الْحَمْدُ", desc: "Bangun berdiri tegak semula daripada rukuk dengan tenang serta tamakninah.", duration: 3.8 },
+      { rakaat: 2, short: "R2 • Sujud 1", title: "11. Sujud Pertama (Rakaat 2)", pose: "sujud", callout: "Rakaat 2 • 7 Anggota Sujud", arabic: "سُبْحَانَ رَبِّيَ الْأَعْلَى وَبِحَمْدِهِ (٣×)", desc: "Sujud pertama pada rakaat kedua dengan sempurna 7 anggota sujud dan tamakninah.", duration: 4.0 },
+      { rakaat: 2, short: "R2 • Duduk Antara 2 Sujud", title: "12. Duduk Antara Dua Sujud (Rakaat 2)", pose: "duduk_iftirasy", callout: "Rakaat 2 • Duduk Iftirasy", arabic: "رَبِّ اغْفِرْ لِي وَارْحَمْنِي وَاجْبُرْنِي وَارْفَعْنِي وَارْزُقْنِي وَاهْدِنِي وَعَافِنِي وَاعْفُ عَنِّي", desc: "Duduk secara Iftirasy sambil membaca doa duduk antara dua sujud.", duration: 4.0 },
+      { rakaat: 2, short: "R2 • Sujud 2", title: "13. Sujud Kedua (Rakaat 2)", pose: "sujud", callout: "Sebelum duduk Tahiyat Akhir", arabic: "سُبْحَانَ رَبِّيَ الْأَعْلَى وَبِحَمْدِهِ (٣×)", desc: "Sujud kedua pada rakaat kedua sebelum duduk Tahiyat Akhir.", duration: 4.0 },
+      { rakaat: 2, short: "R2 • Tahiyat Akhir", title: "14. Duduk & Bacaan Tahiyat Akhir", pose: "tahiyat_akhir", callout: "Duduk Tawarruk • Angkat jari telunjuk", arabic: "التَّحِيَّاتُ الْمُبَارَكَاتُ الصَّلَوَاتُ الطَّيِّبَاتُ لِلَّهِ ... أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللَّهُ وَأَشْهَدُ أَنَّ مُحَمَّدًا رَسُولُ اللَّهِ", desc: "Duduk Tawarruk, angkat jari telunjuk kanan ketika syahadah dan baca Tahiyat Akhir serta selawat.", duration: 5.5 },
+      { rakaat: 2, short: "R2 • Salam", title: "15. Memberi Salam (Kanan & Kiri)", pose: "salam", callout: "Toleh kanan (wajib), lalu kiri (sunat)", arabic: "السَّلَامُ عَلَيْكُمْ وَرَحْمَةُ اللَّهِ", desc: "Menoleh kepala ke kanan lalu ke kiri sambil mengucap salam. Solat Sunat Tahiyatul Masjid 2 rakaat selesai!", duration: 5.5 }
+    ];
+
+    const POSES = {
+      takbir: { pelvis:[0,0.90,0], chest:[0,1.38,0], neck:[0,1.45,0], head:[0,1.58,0.01], headPitch:0.08, headYaw:0, shR:[-0.21,1.35,0], shL:[0.21,1.35,0], elR:[-0.35,1.24,0.14], elL:[0.35,1.24,0.14], haR:[-0.26,1.50,0.21], haL:[0.26,1.50,0.21], hiR:[-0.10,0.88,0], hiL:[0.10,0.88,0], knR:[-0.10,0.47,0.01], knL:[0.10,0.47,0.01], anR:[-0.10,0.07,0], anL:[0.10,0.07,0], foR:[-0.10,0.03,0.13], foL:[0.10,0.03,0.13], tunicDrop:0.34, pointIndex:false },
+      qiyam: { pelvis:[0,0.90,0], chest:[0,1.38,0], neck:[0,1.45,0], head:[0,1.58,0.01], headPitch:0.12, headYaw:0, shR:[-0.21,1.35,0], shL:[0.21,1.35,0], elR:[-0.27,1.11,0.10], elL:[0.27,1.11,0.08], haR:[0.05,1.12,0.22], haL:[-0.04,1.10,0.19], hiR:[-0.10,0.88,0], hiL:[0.10,0.88,0], knR:[-0.10,0.47,0.01], knL:[0.10,0.47,0.01], anR:[-0.10,0.07,0], anL:[0.10,0.07,0], foR:[-0.10,0.03,0.13], foL:[0.10,0.03,0.13], tunicDrop:0.34, pointIndex:false },
+      rukuk: { pelvis:[0,0.88,-0.15], chest:[0,0.90,0.33], neck:[0,0.90,0.41], head:[0,0.89,0.54], headPitch:1.42, headYaw:0, shR:[-0.20,0.87,0.29], shL:[0.20,0.87,0.29], elR:[-0.17,0.66,0.15], elL:[0.17,0.66,0.15], haR:[-0.12,0.47,0.04], haL:[0.12,0.47,0.04], hiR:[-0.10,0.86,-0.14], hiL:[0.10,0.86,-0.14], knR:[-0.10,0.47,-0.02], knL:[0.10,0.47,-0.02], anR:[-0.10,0.07,-0.04], anL:[0.10,0.07,-0.04], foR:[-0.10,0.03,0.09], foL:[0.10,0.03,0.09], tunicDrop:0.28, pointIndex:false },
+      iktidal: { pelvis:[0,0.90,0], chest:[0,1.38,0], neck:[0,1.45,0], head:[0,1.58,0.01], headPitch:0.08, headYaw:0, shR:[-0.21,1.35,0], shL:[0.21,1.35,0], elR:[-0.25,1.09,0.03], elL:[0.25,1.09,0.03], haR:[-0.22,0.82,0.07], haL:[0.22,0.82,0.07], hiR:[-0.10,0.88,0], hiL:[0.10,0.88,0], knR:[-0.10,0.47,0.01], knL:[0.10,0.47,0.01], anR:[-0.10,0.07,0], anL:[0.10,0.07,0], foR:[-0.10,0.03,0.13], foL:[0.10,0.03,0.13], tunicDrop:0.34, pointIndex:false },
+      sujud: { pelvis:[0,0.46,-0.22], chest:[0,0.25,0.18], neck:[0,0.21,0.26], head:[0,0.13,0.39], headPitch:1.82, headYaw:0, shR:[-0.19,0.24,0.16], shL:[0.19,0.24,0.16], elR:[-0.31,0.17,0.26], elL:[0.31,0.17,0.26], haR:[-0.21,0.03,0.38], haL:[0.21,0.03,0.38], hiR:[-0.11,0.43,-0.21], hiL:[0.11,0.43,-0.21], knR:[-0.13,0.06,-0.14], knL:[0.13,0.06,-0.14], anR:[-0.11,0.13,-0.48], anL:[0.11,0.13,-0.48], foR:[-0.11,0.03,-0.44], foL:[0.11,0.03,-0.44], tunicDrop:0.18, pointIndex:false },
+      duduk_iftirasy: { pelvis:[0,0.26,-0.16], chest:[0,0.72,-0.14], neck:[0,0.79,-0.13], head:[0,0.92,-0.11], headPitch:0.18, headYaw:0, shR:[-0.20,0.69,-0.14], shL:[0.20,0.69,-0.14], elR:[-0.24,0.46,-0.04], elL:[0.24,0.46,-0.04], haR:[-0.16,0.25,0.14], haL:[0.16,0.25,0.14], hiR:[-0.11,0.24,-0.14], hiL:[0.11,0.24,-0.14], knR:[-0.15,0.06,0.17], knL:[0.15,0.06,0.17], anR:[-0.12,0.11,-0.25], anL:[0.06,0.05,-0.20], foR:[-0.12,0.03,-0.19], foL:[-0.05,0.04,-0.22], tunicDrop:0.15, pointIndex:false },
+      tahiyat_akhir: { pelvis:[0.04,0.19,-0.16], chest:[0.02,0.65,-0.14], neck:[0.01,0.72,-0.13], head:[0.01,0.85,-0.11], headPitch:0.22, headYaw:0, shR:[-0.19,0.62,-0.14], shL:[0.21,0.62,-0.14], elR:[-0.23,0.40,-0.03], elL:[0.25,0.40,-0.03], haR:[-0.16,0.21,0.16], haL:[0.17,0.21,0.15], hiR:[-0.08,0.18,-0.14], hiL:[0.14,0.18,-0.14], knR:[-0.16,0.06,0.17], knL:[0.17,0.06,0.16], anR:[-0.16,0.11,-0.23], anL:[-0.08,0.04,-0.08], foR:[-0.16,0.03,-0.17], foL:[-0.18,0.04,-0.06], tunicDrop:0.12, pointIndex:true },
+      salam: { pelvis:[0.04,0.19,-0.16], chest:[0.02,0.65,-0.14], neck:[0.01,0.72,-0.13], head:[0.01,0.85,-0.11], headPitch:0.10, headYaw:0, shR:[-0.19,0.62,-0.14], shL:[0.21,0.62,-0.14], elR:[-0.23,0.40,-0.03], elL:[0.25,0.40,-0.03], haR:[-0.16,0.20,0.15], haL:[0.17,0.20,0.15], hiR:[-0.08,0.18,-0.14], hiL:[0.14,0.18,-0.14], knR:[-0.16,0.06,0.17], knL:[0.17,0.06,0.16], anR:[-0.16,0.11,-0.23], anL:[-0.08,0.04,-0.08], foR:[-0.16,0.03,-0.17], foL:[-0.18,0.04,-0.06], tunicDrop:0.12, pointIndex:false }
+    };
+
+    // =========================================================================
+    // 3. 360° WORLD ORBIT CONTROLLER (DRAG + WHEEL + AUTO-TURNTABLE)
+    // =========================================================================
+    let boxIsOpen = false;
+    let worldYaw = -22, targetWorldYaw = -22;      // Start at handsome 3D oblique angle so depth is instantly clear!
+    let worldPitch = -11, targetWorldPitch = -11;
+    let worldZoom = 0.85, targetWorldZoom = 0.85;
+    let turntableOn = false;
+
+    let pointerDown = false;
+    let draggedEnough = false;
+    let lastPX = 0, lastPY = 0, downPX = 0, downPY = 0;
+
+    const viewport = document.getElementById("viewport3d");
+    const gimbal = document.getElementById("worldGimbal");
+    const angleReadout = document.getElementById("angleReadout");
+
+    function computeResponsiveBaseScale() {
+      const w = viewport.clientWidth;
+      const h = viewport.clientHeight;
+      const neededW = boxIsOpen ? 1040 : 660;
+      const neededH = 680;
+      return Math.min(1.0, w / neededW, h / neededH);
+    }
+
+    viewport.addEventListener("pointerdown", (e) => {
+      // Allow native interaction on sliders and dropdowns without rotating the box
+      if (e.target.closest("input, select")) return;
+      pointerDown = true;
+      draggedEnough = false;
+      downPX = lastPX = e.clientX;
+      downPY = lastPY = e.clientY;
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!pointerDown) return;
+      const dx = e.clientX - lastPX;
+      const dy = e.clientY - lastPY;
+      if (!draggedEnough && Math.hypot(e.clientX - downPX, e.clientY - downPY) > 5) {
+        draggedEnough = true;
+        if (turntableOn) toggleTurntable(false);
+      }
+      if (draggedEnough) {
+        targetWorldYaw += dx * 0.45;
+        targetWorldPitch = Math.max(-62, Math.min(35, targetWorldPitch - dy * 0.35));
+      }
+      lastPX = e.clientX;
+      lastPY = e.clientY;
+    });
+
+    window.addEventListener("pointerup", () => {
+      pointerDown = false;
+      setTimeout(() => { draggedEnough = false; }, 30);
+    });
+
+    viewport.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      adjustZoom(e.deltaY > 0 ? -0.07 : 0.07);
+    }, { passive: false });
+
+    function handleDoorCoverClick(e) {
+      if (draggedEnough) return;
+      openBox();
+    }
+
+    function setOrbitPreset(yawDeg, pitchDeg) {
+      if (turntableOn) toggleTurntable(false);
+      // Smooth shortest-path rotation from current yaw
+      const curMod = ((targetWorldYaw % 360) + 360) % 360;
+      const tgtMod = ((yawDeg % 360) + 360) % 360;
+      let diff = tgtMod - curMod;
+      if (diff > 180) diff -= 360;
+      if (diff < -180) diff += 360;
+      targetWorldYaw += diff;
+      targetWorldPitch = pitchDeg;
+    }
+
+    function toggleTurntable(forceState) {
+      turntableOn = typeof forceState === "boolean" ? forceState : !turntableOn;
+      const btn = document.getElementById("btnTurntable");
+      btn.classList.toggle("bg-[var(--primary)]", turntableOn);
+      btn.classList.toggle("text-[var(--primary-foreground)]", turntableOn);
+      btn.textContent = turntableOn ? "⏹ Henti Putar" : "🔄 Auto-Putar 360°";
+    }
+
+    function adjustZoom(delta) {
+      targetWorldZoom = Math.max(0.5, Math.min(1.45, targetWorldZoom + delta));
+    }
+
+    function resetView() {
+      toggleTurntable(false);
+      setOrbitPreset(boxIsOpen ? 0 : -22, -10);
+      targetWorldZoom = 0.88;
+    }
+
+    function openBox() {
+      if (boxIsOpen) return;
+      boxIsOpen = true;
+      syncBoxState();
+      // Gently align slightly toward front so user immediately enjoys opening doors
+      setOrbitPreset(0, -8);
+    }
+
+    function closeBox() {
+      if (!boxIsOpen) return;
+      boxIsOpen = false;
+      isPlaying = false;
+      syncBoxState();
+    }
+
+    function toggleBoxOpen() {
+      if (boxIsOpen) closeBox();
+      else openBox();
+    }
+
+    function syncBoxState() {
+      gimbal.classList.toggle("is-open", boxIsOpen);
+      gimbal.classList.toggle("is-closed", !boxIsOpen);
+      document.getElementById("closedCta").classList.toggle("hidden", boxIsOpen);
+      document.getElementById("btnToggleBox").textContent = boxIsOpen ? "🔒 Tutup Kotak" : "🔓 Buka Kotak";
+      document.getElementById("boxStatusBadge").textContent = boxIsOpen
+        ? "Status: Terbuka (Putar 360° & klik mana-mana panel)"
+        : "Status: Tertutup (Klik kotak untuk buka)";
+      updateStepUI();
+      setTimeout(resizeCanvas, 80);
+    }
+
+    // =========================================================================
+    // 4. TV, INFO CARDS & HOLOGRAM TUTORIAL CONTROLS
+    // =========================================================================
+    let currentStepIdx = 0;
+    let isPlaying = false;
+    let stepElapsed = 0;
+    let renderMode = "hologram";
+    let charYawOffset = 0, targetCharYawOffset = 0;
+    let charAutoSpin = false;
+
+    const clonePose = (p) => JSON.parse(JSON.stringify(p));
+    let livePose = clonePose(POSES.takbir);
+    const particles = Array.from({ length: 34 }, () => ({
+      a: Math.random() * Math.PI * 2,
+      r: 0.16 + Math.random() * 0.65,
+      y: Math.random() * 1.9,
+      vy: 0.12 + Math.random() * 0.22,
+      s: 1 + Math.random() * 1.8
+    }));
+
+    function selectTopic(key) {
+      if (draggedEnough) return;
+      const t = TV_TOPICS[key];
+      document.querySelectorAll(".topic-btn").forEach((b) => b.classList.remove("active"));
+      document.getElementById("btn-" + key)?.classList.add("active");
+      document.getElementById("tvTopicBadge").textContent = t.badge;
+      const arBox = document.getElementById("tvArabicBox");
+      if (t.arabic) { arBox.textContent = t.arabic; arBox.classList.remove("hidden"); }
+      else arBox.classList.add("hidden");
+      document.getElementById("tvSubtitle").textContent = t.text;
+    }
+
+    function toggleInfoDetail(id) {
+      if (draggedEnough) return;
+      const el = document.getElementById("detail-" + id);
+      if (!el) return;
+      const show = el.classList.contains("hidden");
+      el.classList.toggle("hidden", !show);
+      el.closest("button")?.classList.toggle("expanded", show);
+    }
+
+    function handleHoloBaseBtn() {
+      if (draggedEnough) return;
+      if (!boxIsOpen) openBox();
+      toggleRenderMode();
+    }
+
+    function setCharAngle(rad) {
+      if (draggedEnough) return;
+      charAutoSpin = false;
+      document.getElementById("btnCharSpin").classList.remove("bg-sky-500/45");
+      targetCharYawOffset = rad;
+    }
+
+    function toggleCharSpin() {
+      if (draggedEnough) return;
+      charAutoSpin = !charAutoSpin;
+      document.getElementById("btnCharSpin").classList.toggle("bg-sky-500/45", charAutoSpin);
+    }
+
+    function toggleRenderMode() {
+      if (draggedEnough) return;
+      renderMode = renderMode === "hologram" ? "color" : "hologram";
+      document.getElementById("btnRenderMode").textContent =
+        renderMode === "hologram" ? "Mod: Hologram" : "Mod: Warna Penuh";
+    }
+
+    function updateStepUI() {
+      const step = PRAYER_STEPS[currentStepIdx];
+      document.getElementById("stepSlider").value = currentStepIdx;
+      document.getElementById("stepJumpSelect").value = currentStepIdx;
+      document.getElementById("rakaatBadge").textContent = `Rakaat ${step.rakaat} / 2`;
+      document.getElementById("postureCallout").textContent = step.callout;
+      document.getElementById("sliderStepLabel").textContent = `${currentStepIdx + 1}/15 • ${step.short}`;
+      document.getElementById("sliderStatus").textContent = isPlaying ? "Main" : "Jeda";
+      document.getElementById("stepTitle").textContent = step.title;
+      document.getElementById("stepArabic").textContent = step.arabic;
+      document.getElementById("stepDesc").textContent = step.desc;
+      document.getElementById("playIcon").textContent = isPlaying ? "❚❚" : "▶";
+    }
+
+    function goToStep(idx) {
+      currentStepIdx = Math.max(0, Math.min(PRAYER_STEPS.length - 1, idx));
+      stepElapsed = 0;
+      updateStepUI();
+    }
+    function nextStep() { if (!draggedEnough) goToStep((currentStepIdx + 1) % PRAYER_STEPS.length); }
+    function prevStep() { if (!draggedEnough) goToStep((currentStepIdx - 1 + PRAYER_STEPS.length) % PRAYER_STEPS.length); }
+    function togglePlay() {
+      if (draggedEnough) return;
+      isPlaying = !isPlaying;
+      if (isPlaying && currentStepIdx === PRAYER_STEPS.length - 1 && stepElapsed > 3) {
+        currentStepIdx = 0; stepElapsed = 0;
+      }
+      updateStepUI();
+    }
+
+    (function populateStepJump() {
+      const sel = document.getElementById("stepJumpSelect");
+      PRAYER_STEPS.forEach((s, i) => {
+        const opt = document.createElement("option");
+        opt.value = i;
+        opt.textContent = `${i + 1}. ${s.short}`;
+        sel.appendChild(opt);
+      });
+    })();
+
+    // =========================================================================
+    // 5. 3D HOLOGRAM CHARACTER CANVAS (WITH LIVE 360° PARALLAX SYNC!)
+    // =========================================================================
+    const canvas = document.getElementById("holoCanvas");
+    const ctx = canvas.getContext("2d");
+
+    function resizeCanvas() {
+      const w = 440, h = 215;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const lerp3 = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+    const sub3 = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    const mul3 = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+
+    function project3D(p, w, h, camYaw, camPitch) {
+      let x = p[0], y = p[1] - 0.84, z = p[2];
+      const cy = Math.cos(camYaw), sy = Math.sin(camYaw);
+      const rx = x * cy + z * sy;
+      const rz = -x * sy + z * cy;
+      const cp = Math.cos(camPitch), sp = Math.sin(camPitch);
+      const ry = y * cp - rz * sp;
+      const fz = y * sp + rz * cp;
+
+      const camDist = 3.25;
+      const fov = Math.min(w, h) * 1.24;
+      const scale = fov / Math.max(0.6, camDist - fz);
+      return { x: w * 0.5 + rx * scale, y: h * 0.52 - ry * scale, z: fz, s: scale };
+    }
+
+    function renderHologram(time) {
+      const w = 440, h = 215;
+      // Subtle 3D parallax: as user turns the physical box, the 3D hologram shifts perspective naturally!
+      const boxRad = (worldYaw * Math.PI) / 180;
+      const effectiveYaw = charYawOffset + Math.sin(boxRad) * 0.42;
+      const effectivePitch = 0.16 - (worldPitch * Math.PI) / 480;
+
+      // Backdrop
+      const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.45, 14, w * 0.5, h * 0.5, w * 0.72);
+      if (renderMode === "hologram") {
+        bgGrad.addColorStop(0, "#1557a8"); bgGrad.addColorStop(0.55, "#0a2c61"); bgGrad.addColorStop(1, "#041129");
+      } else {
+        bgGrad.addColorStop(0, "#1d4a84"); bgGrad.addColorStop(0.55, "#102a52"); bgGrad.addColorStop(1, "#07152e");
+      }
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Arches
+      [-0.4, -0.22, 0.22, 0.4].forEach((nx) => {
+        const ax = w * (0.5 + nx);
+        const aw = w * 0.11 * (1 - Math.abs(nx) * 0.7);
+        const topY = h * 0.16;
+        ctx.beginPath();
+        ctx.moveTo(ax - aw * 0.5, h * 0.8);
+        ctx.lineTo(ax - aw * 0.5, topY + aw * 0.5);
+        ctx.quadraticCurveTo(ax, topY - aw * 0.2, ax + aw * 0.5, topY + aw * 0.5);
+        ctx.lineTo(ax + aw * 0.5, h * 0.8);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(56,189,248,0.08)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(125,211,252,0.26)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+
+      // Floor holographic rings
+      [0.72, 0.52, 0.30].forEach((r, idx) => {
+        ctx.beginPath();
+        for (let i = 0; i <= 40; i++) {
+          const ang = (i / 40) * Math.PI * 2 + time * (idx % 2 === 0 ? 0.35 : -0.45);
+          const pt = project3D([Math.cos(ang) * r, 0.005, Math.sin(ang) * r], w, h, effectiveYaw, effectivePitch);
+          if (i === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.closePath();
+        ctx.strokeStyle = idx === 0 ? "rgba(125,211,252,0.85)" : "rgba(56,189,248,0.5)";
+        ctx.lineWidth = idx === 0 ? 2 : 1.1;
+        ctx.stroke();
+      });
+
+      // 3D Character (Baju Melayu, Sampin & Songkok)
+      const p = livePose;
+      const isHolo = renderMode === "hologram";
+      const pal = isHolo ? {
+        bajuFill: "rgba(116,222,255,0.56)", bajuDark: "rgba(38,152,224,0.62)", bajuStroke: "rgba(214,247,255,0.92)",
+        sampinFill: "rgba(68,198,250,0.66)", sampinGold: "rgba(204,245,255,0.9)", seluarFill: "rgba(86,198,245,0.50)",
+        skinFill: "rgba(176,240,255,0.72)", songkokFill: "rgba(18,86,156,0.88)", songkokRim: "rgba(186,241,255,0.95)", accentGlow: "rgba(125,232,255,0.95)"
+      } : {
+        bajuFill: "#2a7ab0", bajuDark: "#1d5b87", bajuStroke: "#8ecae6",
+        sampinFill: "#143054", sampinGold: "#f4c860", seluarFill: "#236899",
+        skinFill: "#dfa882", songkokFill: "#14161d", songkokRim: "#3f4659", accentGlow: "#ffd978"
+      };
+
+      const drawList = [];
+      const proj = (v) => project3D(v, w, h, effectiveYaw, effectivePitch);
+
+      const addCapsule = (a3, b3, rA, rB, fill, stroke, zBias = 0) => {
+        const pa = proj(a3), pb = proj(b3);
+        drawList.push({
+          z: (pa.z + pb.z) * 0.5 + zBias,
+          draw: () => {
+            const dx = pb.x - pa.x, dy = pb.y - pa.y, len = Math.hypot(dx, dy) || 0.001;
+            const nx = -dy / len, ny = dx / len, ra = rA * pa.s, rb = rB * pb.s;
+            ctx.beginPath();
+            ctx.moveTo(pa.x + nx * ra, pa.y + ny * ra);
+            ctx.lineTo(pb.x + nx * rb, pb.y + ny * rb);
+            ctx.arc(pb.x, pb.y, rb, Math.atan2(ny, nx), Math.atan2(-ny, -nx), false);
+            ctx.lineTo(pa.x - nx * ra, pa.y - ny * ra);
+            ctx.arc(pa.x, pa.y, ra, Math.atan2(-ny, -nx), Math.atan2(ny, nx), false);
+            ctx.closePath();
+            ctx.fillStyle = fill; ctx.fill();
+            ctx.strokeStyle = stroke; ctx.lineWidth = isHolo ? 1.2 : 0.9; ctx.stroke();
+          }
+        });
+      };
+
+      const addQuad = (pts3, fill, stroke, extraFn = null, zBias = 0) => {
+        const pr = pts3.map(proj);
+        drawList.push({
+          z: pr.reduce((a, q) => a + q.z, 0) / pr.length + zBias,
+          draw: () => {
+            ctx.beginPath();
+            pr.forEach((q, i) => i === 0 ? ctx.moveTo(q.x, q.y) : ctx.lineTo(q.x, q.y));
+            ctx.closePath();
+            ctx.fillStyle = fill; ctx.fill();
+            if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = isHolo ? 1.2 : 0.9; ctx.stroke(); }
+            if (extraFn) extraFn(pr);
+          }
+        });
+      };
+
+      const breath = Math.sin(time * 2.2) * 0.007;
+      const chestP = [p.chest[0], p.chest[1] + breath, p.chest[2]];
+      const pelvisP = p.pelvis;
+      const spineVec = sub3(chestP, pelvisP);
+      const upDir = mul3(spineVec, 1 / (Math.hypot(...spineVec) || 0.45));
+      const rightDir = [-1, 0, 0];
+      const fwdRaw = [upDir[1]*rightDir[2]-upDir[2]*rightDir[1], upDir[2]*rightDir[0]-upDir[0]*rightDir[2], upDir[0]*rightDir[1]-upDir[1]*rightDir[0]];
+      const fDir = mul3(fwdRaw, 1 / (Math.hypot(...fwdRaw) || 1));
+      const tPt = (b, xo, uo, fo) => [b[0]+rightDir[0]*xo+upDir[0]*uo+fDir[0]*fo, b[1]+rightDir[1]*xo+upDir[1]*uo+fDir[1]*fo, b[2]+rightDir[2]*xo+upDir[2]*uo+fDir[2]*fo];
+
+      // Legs
+      addCapsule(p.hiR, p.knR, 0.085, 0.068, pal.seluarFill, pal.bajuStroke);
+      addCapsule(p.hiL, p.knL, 0.085, 0.068, pal.seluarFill, pal.bajuStroke);
+      addCapsule(p.knR, p.anR, 0.064, 0.050, pal.seluarFill, pal.bajuStroke);
+      addCapsule(p.knL, p.anL, 0.064, 0.050, pal.seluarFill, pal.bajuStroke);
+      addCapsule(p.anR, p.foR, 0.044, 0.036, pal.skinFill, pal.bajuStroke);
+      addCapsule(p.anL, p.foL, 0.044, 0.036, pal.skinFill, pal.bajuStroke);
+
+      // Sampin
+      const sH = p.tunicDrop, sTW = 0.165, sBW = 0.195, sD = 0.115;
+      const stFR = tPt(pelvisP, sTW, 0.05, sD), stFL = tPt(pelvisP, -sTW, 0.05, sD);
+      const stBR = tPt(pelvisP, sTW, 0.05, -sD), stBL = tPt(pelvisP, -sTW, 0.05, -sD);
+      const sbFR = [pelvisP[0]-sBW, Math.max(0.08, pelvisP[1]-sH), pelvisP[2]+sD+0.03];
+      const sbFL = [pelvisP[0]+sBW, Math.max(0.08, pelvisP[1]-sH), pelvisP[2]+sD+0.03];
+      const sbBR = [pelvisP[0]-sBW, Math.max(0.08, pelvisP[1]-sH), pelvisP[2]-sD];
+      const sbBL = [pelvisP[0]+sBW, Math.max(0.08, pelvisP[1]-sH), pelvisP[2]-sD];
+      const songket = (pr) => {
+        ctx.strokeStyle = pal.sampinGold; ctx.lineWidth = 1.2;
+        [0.25, 0.78].forEach((f) => {
+          ctx.beginPath();
+          ctx.moveTo(lerp(pr[0].x, pr[3].x, f), lerp(pr[0].y, pr[3].y, f));
+          ctx.lineTo(lerp(pr[1].x, pr[2].x, f), lerp(pr[1].y, pr[2].y, f));
+          ctx.stroke();
+        });
+      };
+      addQuad([stFR, stFL, sbFL, sbFR], pal.sampinFill, pal.bajuStroke, songket, 0.01);
+      addQuad([stBL, stBR, sbBR, sbBL], pal.sampinFill, pal.bajuStroke, songket);
+      addQuad([stBR, stFR, sbFR, sbBR], pal.bajuDark, pal.bajuStroke);
+      addQuad([stFL, stBL, sbBL, sbFL], pal.bajuDark, pal.bajuStroke);
+
+      // Baju Melayu Torso
+      const cW = 0.195, wW = 0.165, cD = 0.11, wD = 0.105;
+      const tTFR = tPt(chestP, cW, 0.02, cD), tTFL = tPt(chestP, -cW, 0.02, cD), tTBR = tPt(chestP, cW, 0.02, -cD), tTBL = tPt(chestP, -cW, 0.02, -cD);
+      const tBFR = tPt(pelvisP, wW, 0.03, wD), tBFL = tPt(pelvisP, -wW, 0.03, wD), tBBR = tPt(pelvisP, wW, 0.03, -wD), tBBL = tPt(pelvisP, -wW, 0.03, -wD);
+      addQuad([tTFR, tTFL, tBFL, tBFR], pal.bajuFill, pal.bajuStroke, (pr) => {
+        const tmX = (pr[0].x+pr[1].x)*0.5, tmY = (pr[0].y+pr[1].y)*0.5, bmX = (pr[2].x+pr[3].x)*0.5, bmY = (pr[2].y+pr[3].y)*0.5;
+        ctx.strokeStyle = pal.accentGlow; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(tmX, tmY); ctx.lineTo(lerp(tmX, bmX, 0.48), lerp(tmY, bmY, 0.48)); ctx.stroke();
+        [0.14, 0.26, 0.38].forEach((bf) => { ctx.beginPath(); ctx.arc(lerp(tmX, bmX, bf), lerp(tmY, bmY, bf), 1.8, 0, Math.PI*2); ctx.fillStyle = pal.accentGlow; ctx.fill(); });
+      }, 0.015);
+      addQuad([tTBL, tTBR, tBBR, tBBL], pal.bajuDark, pal.bajuStroke);
+      addQuad([tTBR, tTFR, tBFR, tBBR], pal.bajuDark, pal.bajuStroke);
+      addQuad([tTFL, tTBL, tBBL, tBFL], pal.bajuDark, pal.bajuStroke);
+
+      // Arms & Hands
+      addCapsule(p.shR, p.elR, 0.068, 0.058, pal.bajuFill, pal.bajuStroke, 0.02);
+      addCapsule(p.shL, p.elL, 0.068, 0.058, pal.bajuFill, pal.bajuStroke, 0.02);
+      addCapsule(p.elR, p.haR, 0.056, 0.044, pal.bajuFill, pal.bajuStroke, 0.03);
+      addCapsule(p.elL, p.haL, 0.056, 0.044, pal.bajuFill, pal.bajuStroke, 0.03);
+      [ [p.haR, true], [p.haL, false] ].forEach(([pos3, isR]) => {
+        const ph = proj(pos3);
+        drawList.push({
+          z: ph.z + 0.045,
+          draw: () => {
+            ctx.beginPath(); ctx.arc(ph.x, ph.y, 0.042 * ph.s, 0, Math.PI * 2);
+            ctx.fillStyle = pal.skinFill; ctx.fill();
+            ctx.strokeStyle = pal.bajuStroke; ctx.lineWidth = 1; ctx.stroke();
+            if (isR && p.pointIndex) {
+              const tip = proj([pos3[0]+0.01, pos3[1]+0.06, pos3[2]+0.09]);
+              ctx.beginPath(); ctx.moveTo(ph.x, ph.y); ctx.lineTo(tip.x, tip.y);
+              ctx.strokeStyle = "#ffe680"; ctx.lineWidth = 2.4; ctx.lineCap = "round"; ctx.stroke();
+            }
+          }
+        });
+      });
+
+      // Head & 3D Songkok
+      addCapsule(chestP, p.neck, 0.055, 0.048, pal.bajuFill, pal.bajuStroke);
+      addCapsule(p.neck, p.head, 0.045, 0.045, pal.skinFill, pal.bajuStroke);
+      let dynYaw = p.headYaw || 0;
+      if (PRAYER_STEPS[currentStepIdx].pose === "salam") {
+        const cyc = (time * 0.55) % 2;
+        dynYaw = cyc < 1 ? -0.88 * Math.sin(cyc * Math.PI) : 0.88 * Math.sin((cyc - 1) * Math.PI);
+      }
+      const hp = p.headPitch || 0, hy = dynYaw;
+      const hT = (lx, ly, lz) => {
+        const y1 = ly*Math.cos(hp) - lz*Math.sin(hp), z1 = ly*Math.sin(hp) + lz*Math.cos(hp);
+        return [p.head[0] + lx*Math.cos(hy) + z1*Math.sin(hy), p.head[1] + y1 + breath, p.head[2] - lx*Math.sin(hy) + z1*Math.cos(hy)];
+      };
+      const headP = proj([p.head[0], p.head[1] + breath, p.head[2]]);
+      const noseP = proj(hT(0, -0.01, 0.115)), eyeR = proj(hT(-0.042, 0.02, 0.102)), eyeL = proj(hT(0.042, 0.02, 0.102));
+      drawList.push({
+        z: headP.z + 0.03,
+        draw: () => {
+          ctx.beginPath(); ctx.arc(headP.x, headP.y, 0.112 * headP.s, 0, Math.PI * 2);
+          ctx.fillStyle = pal.skinFill; ctx.fill(); ctx.strokeStyle = pal.bajuStroke; ctx.lineWidth = 1.1; ctx.stroke();
+          if (noseP.z > headP.z + 0.015) {
+            ctx.fillStyle = isHolo ? "rgba(8,45,92,0.85)" : "#231914";
+            ctx.beginPath(); ctx.arc(eyeR.x, eyeR.y, 1.8, 0, Math.PI*2); ctx.arc(eyeL.x, eyeL.y, 1.8, 0, Math.PI*2); ctx.fill();
+          }
+        }
+      });
+
+      const skB1 = hT(-0.098,0.052,0.115), skB2 = hT(0.098,0.052,0.115), skB3 = hT(0.098,0.052,-0.115), skB4 = hT(-0.098,0.052,-0.115);
+      const skT1 = hT(-0.088,0.185,0.105), skT2 = hT(0.088,0.185,0.105), skT3 = hT(0.088,0.185,-0.105), skT4 = hT(-0.088,0.185,-0.105);
+      addQuad([skT1,skT2,skB2,skB1], pal.songkokFill, pal.songkokRim, null, 0.04);
+      addQuad([skT3,skT4,skB4,skB3], pal.songkokFill, pal.songkokRim, null, 0.04);
+      addQuad([skT4,skT1,skB1,skB4], pal.songkokFill, pal.songkokRim, null, 0.04);
+      addQuad([skT2,skT3,skB3,skB2], pal.songkokFill, pal.songkokRim, null, 0.04);
+      addQuad([skT4,skT3,skT2,skT1], pal.songkokFill, pal.songkokRim, null, 0.045);
+
+      drawList.sort((a, b) => a.z - b.z);
+      ctx.save();
+      if (isHolo) { ctx.shadowColor = "rgba(56,189,248,0.7)"; ctx.shadowBlur = 10; }
+      drawList.forEach((d) => d.draw());
+      ctx.restore();
+
+      if (isHolo) {
+        particles.forEach((pt) => {
+          pt.y += pt.vy * 0.016; if (pt.y > 1.95) pt.y = 0.02;
+          const p2 = proj([Math.cos(pt.a + time * 0.4) * pt.r, pt.y, Math.sin(pt.a + time * 0.4) * pt.r]);
+          ctx.fillStyle = `rgba(186,240,255,${(Math.sin((pt.y/1.95)*Math.PI)*0.72).toFixed(2)})`;
+          ctx.beginPath(); ctx.arc(p2.x, p2.y, pt.s, 0, Math.PI*2); ctx.fill();
+        });
+      }
+    }
+
+    // =========================================================================
+    // 6. MAIN ANIMATION LOOP (360° GIMBAL + HOLOGRAM + TUTORIAL)
+    // =========================================================================
+    let lastTs = performance.now();
+    function tick(ts) {
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      const time = ts / 1000;
+
+      // 360° Turntable auto-rotation
+      if (turntableOn) targetWorldYaw += dt * 26;
+
+      // Smooth damping for 360° physical feel
+      worldYaw = lerp(worldYaw, targetWorldYaw, Math.min(1, dt * 8));
+      worldPitch = lerp(worldPitch, targetWorldPitch, Math.min(1, dt * 8));
+      worldZoom = lerp(worldZoom, targetWorldZoom, Math.min(1, dt * 8));
+
+      const finalScale = computeResponsiveBaseScale() * worldZoom;
+      gimbal.style.transform = `translateY(-22px) scale(${finalScale.toFixed(4)}) rotateX(${worldPitch.toFixed(2)}deg) rotateY(${worldYaw.toFixed(2)}deg)`;
+
+      const normYaw = (((Math.round(worldYaw) % 360) + 360) % 360);
+      angleReadout.textContent = `Putaran: ${normYaw}° | Condong: ${Math.round(worldPitch)}°`;
+
+      // Tutorial playback
+      if (boxIsOpen && isPlaying) {
+        stepElapsed += dt;
+        if (stepElapsed >= PRAYER_STEPS[currentStepIdx].duration) {
+          if (currentStepIdx < PRAYER_STEPS.length - 1) {
+            currentStepIdx++; stepElapsed = 0; updateStepUI();
+          } else {
+            isPlaying = false; updateStepUI();
+          }
+        }
+      }
+
+      if (charAutoSpin) targetCharYawOffset += dt * 0.85;
+      charYawOffset = lerp(charYawOffset, targetCharYawOffset, Math.min(1, dt * 7));
+
+      const targetPose = POSES[PRAYER_STEPS[currentStepIdx].pose];
+      const blend = Math.min(1, dt * 6.5);
+      for (const k of Object.keys(targetPose)) {
+        if (Array.isArray(targetPose[k])) livePose[k] = lerp3(livePose[k], targetPose[k], blend);
+        else if (typeof targetPose[k] === "number") livePose[k] = lerp(livePose[k], targetPose[k], blend);
+        else livePose[k] = targetPose[k];
+      }
+
+      if (boxIsOpen) renderHologram(time);
+      requestAnimationFrame(tick);
+    }
+
+    // =========================================================================
+    // 7. QUIZ & MODALS
+    // =========================================================================
+    const QUIZ_DATA = [
+      { q: "Apakah hukum menunaikan Solat Sunat Tahiyatul Masjid?", opts: ["Wajib", "Sunat Muakkad", "Harus", "Fardu Kifayah"], ans: 1, exp: "Hukumnya ialah Sunat Muakkad (sangat dituntut) sebelum duduk." },
+      { q: "Bilakah waktu melaksanakan Solat Sunat Tahiyatul Masjid?", opts: ["Selepas duduk", "Setiap kali masuk masjid, sebelum duduk", "Hari Jumaat sahaja", "Selepas solat fardu"], ans: 1, exp: "Dilakukan dua rakaat sebelum duduk setiap kali masuk ke dalam masjid." },
+      { q: "Berapakah bilangan rakaat Solat Sunat Tahiyatul Masjid?", opts: ["1 rakaat", "2 rakaat", "4 rakaat", "3 rakaat"], ans: 1, exp: "Dilakukan sebanyak 2 rakaat dengan satu salam." },
+      { q: "Bagaimanakah cara pelaksanaan Solat Sunat Tahiyatul Masjid?", opts: ["Berjemaah sahaja", "Bersendirian (Munfarid)", "Wajib dipimpin imam", "Secara qasar"], ans: 1, exp: "Dilaksanakan secara bersendirian (munfarid)." },
+      { q: "Apakah kedudukan duduk ketika Tahiyat Akhir?", opts: ["Duduk bersila", "Duduk Iftirasy", "Duduk Tawarruk", "Berdiri tegak"], ans: 2, exp: "Disunatkan duduk secara Tawarruk dan mengangkat jari telunjuk kanan ketika syahadah." }
+    ];
+    let quizAnswers = {};
+    function renderQuiz() {
+      const container = document.getElementById("quizBody");
+      container.innerHTML = "";
+      let score = 0;
+      QUIZ_DATA.forEach((item, qi) => {
+        const chosen = quizAnswers[qi];
+        if (chosen === item.ans) score++;
+        const card = document.createElement("div");
+        card.className = "p-3 rounded-xl bg-[var(--content)] border border-[var(--border)] space-y-2";
+        const qTitle = document.createElement("div");
+        qTitle.className = "text-xs sm:text-sm font-semibold";
+        qTitle.textContent = `${qi + 1}. ${item.q}`;
+        card.appendChild(qTitle);
+        const optsWrap = document.createElement("div");
+        optsWrap.className = "grid grid-cols-1 sm:grid-cols-2 gap-1.5";
+        item.opts.forEach((opt, oi) => {
+          const btn = document.createElement("button");
+          let cls = "text-left text-xs px-2.5 py-2 rounded-lg border transition cursor-pointer ";
+          if (chosen === undefined) cls += "bg-[var(--card)] border-[var(--border)] hover:border-[var(--primary)]";
+          else if (oi === item.ans) cls += "bg-emerald-500/20 border-emerald-500 font-semibold";
+          else if (oi === chosen) cls += "bg-rose-500/20 border-rose-500";
+          else cls += "bg-[var(--card)] border-[var(--border)] opacity-60";
+          btn.className = cls;
+          btn.textContent = opt;
+          btn.onclick = () => { if (quizAnswers[qi] !== undefined) return; quizAnswers[qi] = oi; renderQuiz(); };
+          optsWrap.appendChild(btn);
+        });
+        card.appendChild(optsWrap);
+        if (chosen !== undefined) {
+          const fb = document.createElement("div");
+          fb.className = "text-xs pt-1 " + (chosen === item.ans ? "text-emerald-500" : "text-amber-500");
+          fb.textContent = (chosen === item.ans ? "✓ Tepat! " : "✗ Kurang tepat. ") + item.exp;
+          card.appendChild(fb);
+        }
+        container.appendChild(card);
+      });
+      document.getElementById("quizScore").textContent = `Skor Semasa: ${score} / ${QUIZ_DATA.length}`;
+    }
+    function resetQuiz() { quizAnswers = {}; renderQuiz(); }
+    function openModal(id) {
+      if (draggedEnough) return;
+      if (id === "quizModal") renderQuiz();
+      document.getElementById(id)?.classList.remove("hidden");
+    }
+    function closeModal(id) { document.getElementById(id)?.classList.add("hidden"); }
+    ["quizModal", "audioSpecModal", "qrModal"].forEach((id) => {
+      document.getElementById(id)?.addEventListener("click", (e) => { if (e.target.id === id) closeModal(id); });
+    });
+
+    // Init
+    resizeCanvas();
+    updateStepUI();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
